@@ -937,3 +937,30 @@ button:disabled {
 .editablename:disabled {
   opacity: 0.6;
 }
+
+.gate__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cba-root {
+  --cba-accent: var(--accent);
+  --cba-accent-ink: var(--accent-ink);
+  --cba-bg: var(--bg);
+  --cba-surface: var(--surface);
+  --cba-field: var(--surface-raised);
+  --cba-text: var(--text);
+  --cba-muted: var(--text-soft);
+  --cba-border: var(--border);
+  --cba-danger: var(--danger);
+  --cba-radius: var(--radius);
+  --cba-font: var(--font-body);
+}
+
+.cba-root .cba-title {
+  font-family: var(--font-display);
+  text-transform: var(--display-transform);
+  letter-spacing: var(--display-tracking);
+  font-weight: var(--display-weight);
+}

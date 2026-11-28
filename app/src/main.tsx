@@ -2,16 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
+import '@chrisbridewell/auth/styles.css';
 import './styles.css';
 import { startAnalytics } from './analytics.js';
 import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
 import { RequireAuth } from './components/RequireAuth.js';
-import { Callback } from './routes/Callback.js';
 import { Home } from './routes/Home.js';
 import { Project } from './routes/Project.js';
 import { Projects } from './routes/Projects.js';
+import { SignInPage } from './routes/SignInPage.js';
 
 // Sets data-theme on <html>. Change ACTIVE_THEME in theme/config.ts to swap.
 applyTheme();
@@ -39,7 +40,7 @@ createRoot(root).render(
           <Masthead />
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/callback" element={<Callback />} />
+            <Route path="/sign-in" element={<SignInPage />} />
             <Route
               path="/projects"
               element={

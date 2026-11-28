@@ -1,8 +1,7 @@
 export interface AppConfig {
   apiUrl: string;
-  cognitoDomain: string;
+  userPoolId: string;
   userPoolClientId: string;
-  redirectUri: string;
   /** Poster images share the SPA's CloudFront distribution, under /i/. */
   imageBaseUrl: string;
 }
@@ -21,9 +20,8 @@ export function loadConfig(origin: string): AppConfig {
   const env = import.meta.env;
   return {
     apiUrl: required('VITE_API_URL', env.VITE_API_URL).replace(/\/$/, ''),
-    cognitoDomain: required('VITE_COGNITO_DOMAIN', env.VITE_COGNITO_DOMAIN).replace(/\/$/, ''),
+    userPoolId: required('VITE_USER_POOL_ID', env.VITE_USER_POOL_ID),
     userPoolClientId: required('VITE_USER_POOL_CLIENT_ID', env.VITE_USER_POOL_CLIENT_ID),
-    redirectUri: `${origin}/callback`,
     // Images are served by CloudFront. Locally there is no such route, so the
     // dev env points this at the deployed distribution instead of the origin.
     imageBaseUrl: (env.VITE_IMAGE_BASE_URL ?? origin).replace(/\/$/, ''),

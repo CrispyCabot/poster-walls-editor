@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@chrisbridewell/auth": "https://github.com/CrispyCabot/chrisbridewell-infrastructure/releases/download/auth-v0.1.0/chrisbridewell-auth-0.1.0.tgz",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/oswald": "^5.3.0",
     "@fontsource-variable/space-grotesk": "^5.3.0",
@@ -16,7 +17,6 @@
     "@pwe/shared": "*",
     "@tanstack/react-query": "^5.101.4",
     "firebase": "12.19",
-    "oidc-client-ts": "^3.5.0",
     "pdf-lib": "^1.17.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

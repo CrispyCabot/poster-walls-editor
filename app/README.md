@@ -24,7 +24,7 @@ cp app/.env.example app/.env.local
 ```
 
 Fill in `app/.env.local` with the Cognito and API values from the stack
-outputs (`VITE_API_URL`, `VITE_COGNITO_DOMAIN`, `VITE_USER_POOL_CLIENT_ID`) —
+outputs (`VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID`) —
 these are never hardcoded, since the app is built once per environment from
 whatever CloudFormation produced. Then:
 
