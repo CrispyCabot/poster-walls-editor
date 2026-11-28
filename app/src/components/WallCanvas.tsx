@@ -37,6 +37,9 @@ export interface WallCanvasProps {
   snapOptions?: SnapOptions;
   /** Posters hung on this wall AND at least one other — drawn with a warning ring. */
   duplicatePosterIds?: Set<string>;
+  /** Draws a brief pulsing ring around this poster; a new key replays it. */
+  highlight?: { posterId: string; key: number } | null;
+  onHighlightEnd?: () => void;
 }
 
 export function WallCanvas({
@@ -48,6 +51,8 @@ export function WallCanvas({
   onMove,
   snapOptions = DEFAULT_SNAP,
   duplicatePosterIds = new Set(),
+  highlight = null,
+  onHighlightEnd,
 }: WallCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -305,6 +310,44 @@ export function WallCanvas({
           </g>
         );
       })}
+
+      {highlight !== null &&
+        shown
+          .filter((p) => p.posterId === highlight.posterId)
+          .map((placement, i) => {
+            const poster = byId.get(placement.posterId);
+            if (poster === undefined) return null;
+            const outer = outerSize({
+              width: poster.widthIn,
+              height: poster.heightIn,
+              frameWidth: poster.frameWidthIn,
+            });
+            const corner = wallToScreen(
+              {
+                x: placement.centerXIn - outer.width / 2,
+                y: placement.centerYIn + outer.height / 2,
+              },
+              size,
+              fit,
+            );
+            return (
+              <rect
+                key={`${highlight.key}-${i}`}
+                data-testid={`poster-${placement.posterId}-locate-ring`}
+                className="locate-ring"
+                x={corner.x - 8}
+                y={corner.y - 8}
+                width={outer.width * fit.scale + 16}
+                height={outer.height * fit.scale + 16}
+                rx={6}
+                fill="none"
+                stroke="var(--canvas-selected)"
+                strokeWidth={4}
+                pointerEvents="none"
+                onAnimationEnd={i === 0 ? onHighlightEnd : undefined}
+              />
+            );
+          })}
     </svg>
   );
 }

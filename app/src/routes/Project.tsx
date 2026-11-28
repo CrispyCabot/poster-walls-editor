@@ -1,6 +1,6 @@
 import { type LengthMode, type SnapOptions, findDuplicatePlacements, formatLength } from '@pwe/layout-engine';
 import type { Obstruction, Placement } from '@pwe/shared';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { logEvent, useScreenView } from '../analytics.js';
 import {
@@ -22,6 +22,7 @@ import { EditableName } from '../components/EditableName.js';
 import { ObstructionForm } from '../components/ObstructionForm.js';
 import { ObstructionRow } from '../components/ObstructionRow.js';
 import { PosterPanel } from '../components/PosterPanel.js';
+import { findPosterLocations } from '../components/posterLocations.js';
 import { WallCanvas } from '../components/WallCanvas.js';
 import { WallSettings } from '../components/WallSettings.js';
 import { ProjectViewer } from './ProjectViewer.js';
@@ -56,6 +57,14 @@ function ProjectEditor({ id }: { id: string }) {
   const [lengthMode, setLengthMode] = useState<LengthMode>('inches');
   const [showSetup, setShowSetup] = useState(false);
   const [snapOn, setSnapOn] = useState(true);
+  const [highlight, setHighlight] = useState<{ posterId: string; key: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (highlight === null) return;
+    // Fallback for reduced motion, where the ring has no animation to end.
+    const timer = setTimeout(() => setHighlight(null), 6000);
+    return () => clearTimeout(timer);
+  }, [highlight]);
   useScreenView('project_editor');
 
   // Threshold 0 turns snapping off without changing any other behaviour.
@@ -135,6 +144,15 @@ function ProjectEditor({ id }: { id: string }) {
   const posterList = posters.data?.posters ?? [];
   const current = placements.data?.placements ?? [];
   const placedIds = new Set(current.map((p) => p.posterId));
+  const locations = findPosterLocations(walls, {
+    ...view.data?.placementsByWall,
+    ...(active === undefined || placements.data === undefined ? {} : { [active.id]: current }),
+  });
+
+  const selectWall = (wallId: string) => {
+    setSelected(wallId);
+    setHighlight(null);
+  };
 
   const writePlacements = (next: Placement[]) => savePlacements.mutate(next);
 
@@ -214,7 +232,7 @@ function ProjectEditor({ id }: { id: string }) {
                   type="button"
                   className="btn--tab btn--small"
                   aria-pressed={active?.id === w.id}
-                  onClick={() => setSelected(w.id)}
+                  onClick={() => selectWall(w.id)}
                 >
                   {w.name}
                 </button>
@@ -288,7 +306,9 @@ function ProjectEditor({ id }: { id: string }) {
             <PosterPanel
               posters={posterList}
               placedIds={placedIds}
+              locations={locations}
               duplicateWalls={duplicateWalls}
+              lengthMode={lengthMode}
               isAdding={addPoster.isPending}
               onAdd={(poster) => addPoster.mutate(poster)}
               onDelete={(posterId) => {
@@ -313,25 +333,17 @@ function ProjectEditor({ id }: { id: string }) {
                 writePlacements(current.filter((p) => p.posterId !== posterId))
               }
               onUpload={uploadImage}
-              onSetImage={(posterId, imageKey) => {
-                const poster = posterList.find((p) => p.id === posterId);
-                if (poster === undefined) return;
-                // A full replace keeps the id, so existing placements survive.
-                updatePoster.mutate(
-                  {
-                    posterId,
-                    poster: {
-                      name: poster.name,
-                      widthIn: poster.widthIn,
-                      heightIn: poster.heightIn,
-                      frameWidthIn: poster.frameWidthIn,
-                      frameColor: poster.frameColor,
-                      shape: poster.shape,
-                      imageKey,
-                    },
-                  },
-                  { onSuccess: () => logEvent('poster_image_set', {}) },
-                );
+              onUpdate={async (posterId, poster) => {
+                const before = posterList.find((p) => p.id === posterId);
+                await updatePoster.mutateAsync({ posterId, poster });
+                if (poster.imageKey !== undefined && poster.imageKey !== before?.imageKey) {
+                  logEvent('poster_image_set', {});
+                }
+              }}
+              onLocate={(posterId, location) => {
+                setSelected(location.wallId);
+                setHighlight({ posterId, key: Date.now() });
+                stageRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
               }}
             />
           </div>
@@ -407,7 +419,7 @@ function ProjectEditor({ id }: { id: string }) {
               </button>
             </div>
 
-            <div className="stage">
+            <div className="stage" ref={stageRef}>
               <WallCanvas
                 wall={active}
                 posters={posterList}
@@ -416,6 +428,8 @@ function ProjectEditor({ id }: { id: string }) {
                 lengthMode={lengthMode}
                 snapOptions={snapOptions}
                 duplicatePosterIds={duplicatePosterIds}
+                highlight={highlight}
+                onHighlightEnd={() => setHighlight(null)}
                 onMove={(posterId, centerXIn, centerYIn) =>
                   writePlacements(
                     current.map((p) =>
