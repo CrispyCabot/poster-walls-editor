@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useScreenView } from '../analytics.js';
 import { useProjectPreviews } from '../api/queries.js';
 import { useAuth } from '../auth/AuthProvider.js';
@@ -65,7 +65,8 @@ function YourProjects() {
 }
 
 export function Home() {
-  const { status, signIn } = useAuth();
+  const { status } = useAuth();
+  const navigate = useNavigate();
   useScreenView('home');
 
   if (status === 'loading') return <p className="notice">Loading…</p>;
@@ -79,9 +80,14 @@ export function Home() {
             Enter a wall's real dimensions, mark what is already on it, and lay
             out your frames to scale.
           </p>
-          <button type="button" className="btn--primary" onClick={() => void signIn()}>
-            Sign in
-          </button>
+          <div className="gate__actions">
+            <button type="button" className="btn--primary" onClick={() => void navigate('/sign-in')}>
+              Sign in
+            </button>
+            <button type="button" onClick={() => void navigate('/sign-in?mode=signup')}>
+              Create an account
+            </button>
+          </div>
         </div>
 
         {/* Browsing needs no account, so the gate does not hide it. */}

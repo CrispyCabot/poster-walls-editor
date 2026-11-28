@@ -11,7 +11,7 @@ Runs on AWS. React frontend, Hono API on Lambda, DynamoDB, Cognito.
 ## Layout
 
 ```
-app/               React SPA — Cognito login via OIDC + PKCE
+app/               React SPA — in-app Cognito sign-in via @chrisbridewell/auth
 api/               Hono API, runs in one Lambda
 infrastructure/    AWS CDK — all cloud resources
 packages/
@@ -41,8 +41,8 @@ Then open http://localhost:5173.
 Local development runs against the **real** Cognito pool and the **real**
 DynamoDB table, using your AWS credentials. That is deliberate — auth and
 persistence then behave exactly as they do in production, rather than against
-stubs that drift. `http://localhost:5173` is already a registered Cognito
-callback URL, so signing in works.
+stubs that drift. Sign-in happens inside the app, so it works on localhost
+with no callback URL.
 
 Two consequences worth knowing: you are editing live data, and images load from
 the deployed CloudFront distribution, because there is no local equivalent of
