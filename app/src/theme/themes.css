@@ -38,6 +38,8 @@
   --danger-soft: #ffecec;
   --warning: #8a5a00;
   --warning-soft: #fff3d6;
+  --poster-here: #1f9d3a;
+  --poster-unplaced: #e6b800;
 
   /* --- canvas chrome (NOT the wall colour itself) --- */
   --canvas-edge: #000000;
@@ -87,6 +89,8 @@
   --danger-soft: #2a0d10;
   --warning: #e0a838;
   --warning-soft: #2a2210;
+  --poster-here: #3fbf62;
+  --poster-unplaced: #e8c23a;
 
   --canvas-edge: #45454b;
   --canvas-selected: #e01427;
