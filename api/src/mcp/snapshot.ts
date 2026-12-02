@@ -1,5 +1,5 @@
 import { fitToViewport, outerSize, wallToScreen } from '@pwe/layout-engine';
-import type { Obstruction, Placement, Poster, Wall } from '@pwe/shared';
+import { type Obstruction, type Placement, type Poster, type Wall, imagePath } from '@pwe/shared';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
@@ -23,7 +23,7 @@ export function cloudFrontImageFetcher(baseUrl: string | undefined): ImageFetche
   return async (imageKey) => {
     if (baseUrl === undefined || baseUrl === '') return null;
     try {
-      const res = await fetch(`${baseUrl.replace(/\/$/, '')}/i/${encodeURIComponent(imageKey)}`, { signal: AbortSignal.timeout(5000) });
+      const res = await fetch(`${baseUrl.replace(/\/$/, '')}/i/${imagePath(imageKey)}`, { signal: AbortSignal.timeout(5000) });
       if (!res.ok) return null;
       const bytes = new Uint8Array(await res.arrayBuffer());
       return bytes.length > MAX_IMAGE_BYTES ? null : bytes;

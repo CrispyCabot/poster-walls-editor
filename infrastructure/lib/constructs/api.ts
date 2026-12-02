@@ -7,9 +7,19 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WASM_PACKAGES = ['@resvg/resvg-wasm', '@jsquash/webp'];
+
+// Native, so it is installed for the Lambda's platform rather than bundled.
+const SHARP_VERSION = (
+  JSON.parse(
+    readFileSync(join(dirname(createRequire(import.meta.url).resolve('sharp')), '..', 'package.json'), 'utf8'),
+  ) as { version: string }
+).version;
 
 export interface ApiConstructProps {
   readonly table: dynamodb.TableV2;
@@ -62,6 +72,7 @@ export class ApiConstruct extends Construct {
         NODE_OPTIONS: '--enable-source-maps',
       },
       bundling: {
+        externalModules: ['@aws-sdk/*', 'sharp'],
         minify: true,
         sourceMap: true,
         define: { 'import.meta.url': '__importMetaUrl' },
@@ -69,8 +80,10 @@ export class ApiConstruct extends Construct {
         commandHooks: {
           beforeBundling: () => [],
           beforeInstall: () => [],
-          afterBundling: (inputDir, outputDir) =>
-            WASM_PACKAGES.map((pkg) => `node -e "require('fs').cpSync(process.argv[1], process.argv[2], { recursive: true })" "${inputDir}/node_modules/${pkg}" "${outputDir}/node_modules/${pkg}"`),
+          afterBundling: (inputDir, outputDir) => [
+            ...WASM_PACKAGES.map((pkg) => `node -e "require('fs').cpSync(process.argv[1], process.argv[2], { recursive: true })" "${inputDir}/node_modules/${pkg}" "${outputDir}/node_modules/${pkg}"`),
+            `npm install --prefix "${outputDir}" --no-save --no-package-lock --no-audit --no-fund --os=linux --cpu=arm64 --libc=glibc sharp@${SHARP_VERSION}`,
+          ],
         },
       },
     });

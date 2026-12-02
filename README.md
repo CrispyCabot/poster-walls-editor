@@ -77,7 +77,7 @@ account when asked. Leave the OAuth client fields blank: Claude registers itself
 Tools: `list_projects`, `get_project`, `create_project`, `update_project`,
 `get_wall_snapshot`, `add_wall`, `update_wall`, `delete_wall`, `add_poster`, `update_poster`,
 `delete_poster`, `place_poster`, `remove_poster_from_wall`,
-`browse_public_projects`. Each calls the REST API in-process as the signed-in
+`browse_public_projects`, `get_plan_usage`. Each calls the REST API in-process as the signed-in
 user, so ownership checks and validation match the app. Images can only be
 uploaded in the app.
 
@@ -86,6 +86,25 @@ Sign-in is OAuth through the shared Cognito pool, via a thin facade in
 connector has its own public, PKCE-only client, `ClaudeConnectorClient` in
 `infrastructure/lib/main-stack.ts`, which only redirects to Claude's callback
 URLs. Nothing about it is secret.
+
+## Plans and limits
+
+Every limit lives in `api/src/limits/plans.ts`: Free allows 5 projects, 1 wall
+per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
+500 and 1,000. The API enforces them, so the connector gets the same limits.
+
+- Pro comes from membership of a shared Cognito group (`PRO_GROUPS`: `pro`,
+  `admin`) or from `plan: "pro"` on the user's `PROFILE` item. Per-user numeric
+  overrides go in that item's `limits` map.
+- Over the limit, the newest projects and the first walls and posters stay
+  editable and the rest turn read-only. Nothing is deleted, and deleting is
+  always allowed.
+- Uploads go to `incoming/` through a presigned POST with a size cap, then the
+  API re-encodes them to WebP (2,400 px max edge) under `i/uploads/<sub>/` and
+  deletes the original. Uploads are also capped per hour, and an image's file
+  is removed when the last poster using it goes.
+- Images uploaded before limits existed (`i/<uuid>.<ext>`) are left as they
+  are and don't count toward the image limit.
 
 ## Docs
 

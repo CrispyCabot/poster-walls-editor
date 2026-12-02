@@ -8,6 +8,8 @@
  * Layout:
  *   USER#<sub>            PROFILE
  *   USER#<sub>            PROJECT#<projectId>          (index entry)
+ *   USER#<sub>            IMAGE#<imageId>              (uploaded image)
+ *   USER#<sub>            UPLOAD#<isoTime>#<uploadId>  (upload log, expires)
  *   PROJECT#<projectId>   META
  *   PROJECT#<projectId>   WALL#<wallId>
  *   PROJECT#<projectId>   POSTER#<posterId>
@@ -21,6 +23,8 @@ export const PROFILE = 'PROFILE';
 export const PROJECT_SK_PREFIX = 'PROJECT#';
 export const WALL_SK_PREFIX = 'WALL#';
 export const POSTER_SK_PREFIX = 'POSTER#';
+export const IMAGE_SK_PREFIX = 'IMAGE#';
+export const UPLOAD_SK_PREFIX = 'UPLOAD#';
 
 export function userPk(sub: string): string {
   return `USER#${sub}`;
@@ -41,6 +45,14 @@ export function wallSk(wallId: string): string {
 
 export function posterSk(posterId: string): string {
   return `${POSTER_SK_PREFIX}${posterId}`;
+}
+
+export function imageSk(imageId: string): string {
+  return `${IMAGE_SK_PREFIX}${imageId}`;
+}
+
+export function uploadSk(at: string, uploadId: string): string {
+  return `${UPLOAD_SK_PREFIX}${at}#${uploadId}`;
 }
 
 export function layoutSk(wallId: string, layoutId: string): string {

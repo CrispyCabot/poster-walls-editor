@@ -10,6 +10,7 @@ import {
   usePlacements,
   usePosters,
   useProject,
+  useProjectAccess,
   useProjectView,
   useRemoveWall,
   useSavePlacements,
@@ -18,6 +19,7 @@ import {
   useUpdateWall,
   useUploadImage,
 } from '../api/queries.js';
+import { PLAN_NAMES, countOf, megabytes } from '../api/planLabels.js';
 import { EditableName } from '../components/EditableName.js';
 import { ObstructionForm } from '../components/ObstructionForm.js';
 import { ObstructionRow } from '../components/ObstructionRow.js';
@@ -97,6 +99,7 @@ function ProjectEditor({ id }: { id: string }) {
   const updatePoster = useUpdatePoster(id);
   const updateProject = useUpdateProject(id);
   const uploadImage = useUploadImage(id);
+  const access = useProjectAccess(id);
   const placements = usePlacements(id, active?.id);
   const savePlacements = useSavePlacements(id, active?.id);
 
@@ -155,6 +158,16 @@ function ProjectEditor({ id }: { id: string }) {
   };
 
   const writePlacements = (next: Placement[]) => savePlacements.mutate(next);
+
+  const plan = access.data;
+  const planName = plan === undefined ? '' : PLAN_NAMES[plan.plan];
+  const projectReadOnly = plan?.readOnly === true;
+  const readOnlyWalls = new Set(plan?.readOnlyWallIds ?? []);
+  const wallsFull = plan !== undefined && walls.length >= plan.limits.wallsPerProject;
+  const postersFull = plan !== undefined && posterList.length >= plan.limits.postersPerProject;
+  const failure = [addWall, updateWall, removeWall, addPoster, updatePoster, deletePoster, savePlacements]
+    .map((m) => m.error)
+    .find((e) => e !== null);
 
   const replaceWall = (
     patch: Partial<{
@@ -221,7 +234,20 @@ function ProjectEditor({ id }: { id: string }) {
           <p className="notice notice--alert" role="alert">{printError}</p>
         )}
 
+        {projectReadOnly && (
+          <p className="notice" role="status">
+            This project is read-only because your account has more projects than the {planName} plan
+            allows. It can still be viewed, printed and deleted.
+          </p>
+        )}
+        {failure !== undefined && (
+          <p className="notice notice--alert" role="alert">{(failure as Error).message}</p>
+        )}
+
         <h3 style={{ marginTop: 20 }}>Walls</h3>
+        {plan !== undefined && (
+          <p className="muted">{countOf(walls.length, plan.limits.wallsPerProject, plan.limits.wallsPerProject === 1 ? 'wall' : 'walls')}</p>
+        )}
         {walls.length === 0 ? (
           <p className="muted">Add a wall to start.</p>
         ) : (
@@ -238,6 +264,7 @@ function ProjectEditor({ id }: { id: string }) {
                 </button>
                 <span className="item__name muted">
                   {formatLength(w.widthIn, lengthMode)} × {formatLength(w.heightIn, lengthMode)}
+                  {readOnlyWalls.has(w.id) && ' · Read-only'}
                 </span>
                 <button
                   type="button"
@@ -252,42 +279,50 @@ function ProjectEditor({ id }: { id: string }) {
           </ul>
         )}
 
-        <form
-          className="card"
-          style={{ marginTop: 12 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const w = Number(wallWidth);
-            const h = Number(wallHeight);
-            if (wallName.trim() === '' || !(w > 0) || !(h > 0)) return;
-            addWall.mutate({ name: wallName.trim(), widthIn: w, heightIn: h });
-            setWallName('');
-          }}
-        >
-          <h3>Add a wall</h3>
-          <div className="fields">
-            <div className="field field--full">
-              <label htmlFor="wall-name">Name</label>
-              <input
-                id="wall-name"
-                value={wallName}
-                placeholder="North wall"
-                onChange={(e) => setWallName(e.target.value)}
-              />
+        {projectReadOnly ? null : wallsFull ? (
+          <p className="notice">
+            The {planName} plan allows {plan.limits.wallsPerProject}{' '}
+            {plan.limits.wallsPerProject === 1 ? 'wall per project' : 'walls per project'}. Start a new
+            project for another wall.
+          </p>
+        ) : (
+          <form
+            className="card"
+            style={{ marginTop: 12 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const w = Number(wallWidth);
+              const h = Number(wallHeight);
+              if (wallName.trim() === '' || !(w > 0) || !(h > 0)) return;
+              addWall.mutate({ name: wallName.trim(), widthIn: w, heightIn: h });
+              setWallName('');
+            }}
+          >
+            <h3>Add a wall</h3>
+            <div className="fields">
+              <div className="field field--full">
+                <label htmlFor="wall-name">Name</label>
+                <input
+                  id="wall-name"
+                  value={wallName}
+                  placeholder="North wall"
+                  onChange={(e) => setWallName(e.target.value)}
+                />
+              </div>
+              <div className="field field--num">
+                <label htmlFor="wall-width">Width (in)</label>
+                <input id="wall-width" value={wallWidth} onChange={(e) => setWallWidth(e.target.value)} />
+              </div>
+              <div className="field field--num">
+                <label htmlFor="wall-height">Height (in)</label>
+                <input id="wall-height" value={wallHeight} onChange={(e) => setWallHeight(e.target.value)} />
+              </div>
+              <button type="submit" className="btn--primary btn--small" disabled={addWall.isPending}>
+                Add wall
+              </button>
             </div>
-            <div className="field field--num">
-              <label htmlFor="wall-width">Width (in)</label>
-              <input id="wall-width" value={wallWidth} onChange={(e) => setWallWidth(e.target.value)} />
-            </div>
-            <div className="field field--num">
-              <label htmlFor="wall-height">Height (in)</label>
-              <input id="wall-height" value={wallHeight} onChange={(e) => setWallHeight(e.target.value)} />
-            </div>
-            <button type="submit" className="btn--primary btn--small" disabled={addWall.isPending}>
-              Add wall
-            </button>
-          </div>
-        </form>
+          </form>
+        )}
 
         {active !== undefined && (
           <WallSettings
@@ -333,6 +368,16 @@ function ProjectEditor({ id }: { id: string }) {
                 writePlacements(current.filter((p) => p.posterId !== posterId))
               }
               onUpload={uploadImage}
+              {...(plan === undefined
+                ? {}
+                : {
+                    usageNote: `${countOf(posterList.length, plan.limits.postersPerProject, 'posters')} · ${countOf(plan.usage.images, plan.limits.images, 'uploaded images')} · images up to ${megabytes(plan.limits.uploadBytes)}`,
+                  })}
+              {...(projectReadOnly
+                ? { blockedReason: 'This project is read-only, so no posters can be added.' }
+                : postersFull
+                  ? { blockedReason: `The ${planName} plan allows ${plan.limits.postersPerProject} posters per project. Delete one to add another.` }
+                  : {})}
               onUpdate={async (posterId, poster) => {
                 const before = posterList.find((p) => p.id === posterId);
                 await updatePoster.mutateAsync({ posterId, poster });

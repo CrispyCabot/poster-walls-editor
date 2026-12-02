@@ -9,8 +9,8 @@ import {
   loadProject,
   renameProject,
 } from '../db/projects.js';
-import { LimitExceededError, assertUnder, limitsFor } from '../db/limits.js';
 import { ApiError } from '../errors.js';
+import { type Guard, limitReached } from '../limits/guard.js';
 
 /** The persistence surface the routes use. Injected so tests need no AWS. */
 export interface ProjectDb {
@@ -33,6 +33,7 @@ export function registerProjectRoutes(
   app: Hono<AuthedEnv>,
   requireAuth: MiddlewareHandler,
   db: ProjectDb,
+  guard: Guard,
 ): void {
   app.get('/projects', requireAuth, async (c) => {
     const { sub } = c.get('user');
@@ -40,23 +41,16 @@ export function registerProjectRoutes(
   });
 
   app.post('/projects', requireAuth, async (c) => {
-    const { sub } = c.get('user');
-    // parse throws ZodError, which errorHandler maps to 400.
+    const user = c.get('user');
+    const { sub } = user;
     const body = CreateProjectSchema.parse(await c.req.json());
 
-    // Ceiling check before the write, so a capped account cannot create the
-    // project and only then be told it was not allowed.
-    const [limits, existing] = await Promise.all([
-      limitsFor(sub),
+    const [account, existing] = await Promise.all([
+      guard.deps.accountDb.accountFor(user),
       db.listProjects(sub),
     ]);
-    try {
-      assertUnder(existing.length, limits.projects, 'projects', 'projects');
-    } catch (err) {
-      if (err instanceof LimitExceededError) {
-        throw new ApiError(429, 'limit_reached', err.message);
-      }
-      throw err;
+    if (existing.length >= account.limits.projects) {
+      throw limitReached(account, account.limits.projects, 'projects', 'Delete one to start another.');
     }
 
     const project = await db.createProject({
@@ -77,6 +71,7 @@ export function registerProjectRoutes(
   app.patch('/projects/:id', requireAuth, async (c) => {
     const { sub } = c.get('user');
     const body = UpdateProjectSchema.parse(await c.req.json());
+    await guard.editableState(c.get('user'), c.req.param('id'));
     try {
       const project = await db.renameProject(
         c.req.param('id'),
@@ -98,6 +93,7 @@ export function registerProjectRoutes(
     const { sub } = c.get('user');
     const deleted = await db.deleteProject(c.req.param('id'), sub);
     if (!deleted) throw new ApiError(404, 'not_found', 'Not found');
+    await guard.releaseProjectImages(c.get('user'), c.req.param('id'));
     return c.body(null, 204);
   });
 }

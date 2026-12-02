@@ -5,6 +5,8 @@ import { ApiError } from './errors.js';
 export interface AuthedUser {
   sub: string;
   username: string;
+  /** The token's `cognito:groups` claim. */
+  groups: string[];
 }
 
 export type TokenVerifier = (token: string) => Promise<AuthedUser>;
@@ -64,7 +66,12 @@ export function cognitoVerifier(): TokenVerifier {
       }
     }
     const payload = await verifier.verify(token);
-    return { sub: payload.sub, username: String(payload.username) };
+    const groups = payload['cognito:groups'];
+    return {
+      sub: payload.sub,
+      username: String(payload.username),
+      groups: Array.isArray(groups) ? groups.map(String) : [],
+    };
   };
 }
 

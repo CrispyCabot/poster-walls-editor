@@ -48,11 +48,16 @@ export class WebConstruct extends Construct {
       ...bucketDefaults,
       removalPolicy: RemovalPolicy.RETAIN,
       cors: [{
-        allowedMethods: [s3.HttpMethods.PUT],
+        allowedMethods: [s3.HttpMethods.POST],
         allowedOrigins: ['*'],
         allowedHeaders: ['*'],
         maxAge: 3000,
       }],
+      lifecycleRules: [
+        // Originals wait here only until the API re-encodes them.
+        { id: 'expire-incoming-uploads', prefix: 'incoming/', expiration: Duration.days(1) },
+        { id: 'abort-incomplete-uploads', abortIncompleteMultipartUploadAfter: Duration.days(1) },
+      ],
     });
 
     // Overrides the construct-level `component: web`. This bucket is the one

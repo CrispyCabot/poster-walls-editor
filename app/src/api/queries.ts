@@ -11,13 +11,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logEvent } from '../analytics.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { getConfig } from '../config.js';
+import { megabytes } from './planLabels.js';
+import type { AccountSummary } from './AccountSummary.js';
 import { apiFetch } from './client.js';
+import type { ProjectAccess } from './ProjectAccess.js';
 
 export const queryKeys = {
+  account: ['account'] as const,
   projects: ['projects'] as const,
   project: (id: string) => ['projects', id] as const,
   /** Matches both the 'anon' and 'auth' variants of useProjectView's key. */
   projectView: (id: string) => ['projects', id, 'view'] as const,
+  projectAccess: (id: string) => ['projects', id, 'access'] as const,
 };
 
 export interface ProjectSummary {
@@ -80,6 +85,7 @@ export function useCreateProject() {
     onSuccess: () => {
       logEvent('project_created', {});
       void qc.invalidateQueries({ queryKey: queryKeys.projects });
+      void qc.invalidateQueries({ queryKey: queryKeys.account });
     },
   });
 }
@@ -90,7 +96,10 @@ export function useDeleteProject() {
   return useMutation({
     mutationFn: (id: string) =>
       apiFetch<void>(`/projects/${id}`, required(token), { method: 'DELETE' }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.projects }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.projects });
+      void qc.invalidateQueries({ queryKey: queryKeys.account });
+    },
   });
 }
 
@@ -170,6 +179,8 @@ export function useAddPoster(projectId: string) {
       });
       void qc.invalidateQueries({ queryKey: ['projects', projectId, 'posters'] });
       void qc.invalidateQueries({ queryKey: queryKeys.projectView(projectId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.projectAccess(projectId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.account });
     },
   });
 }
@@ -185,31 +196,66 @@ export function useDeletePoster(projectId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['projects', projectId, 'posters'] });
       void qc.invalidateQueries({ queryKey: queryKeys.projectView(projectId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.projectAccess(projectId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.account });
     },
   });
 }
 
-/** Uploads straight to S3 with a presigned PUT; resolves to the image key. */
+/**
+ * Posts the original straight to S3 under a size-capped policy, then asks the
+ * API to re-encode it. Resolves to the stored image key.
+ */
 export function useUploadImage(projectId: string) {
   const token = useToken();
+  const qc = useQueryClient();
   return async (file: File): Promise<string> => {
-    const { uploadUrl, imageKey } = await apiFetch<{
-      uploadUrl: string;
-      imageKey: string;
-    }>(`/projects/${projectId}/posters/upload-url`, required(token), {
+    const { uploadId, upload, maxBytes } = await apiFetch<{
+      uploadId: string;
+      upload: { url: string; fields: Record<string, string> };
+      maxBytes: number;
+    }>(`/projects/${projectId}/images/upload-url`, required(token), {
       method: 'POST',
       body: JSON.stringify({ contentType: file.type }),
     });
 
-    const res = await fetch(uploadUrl, {
-      method: 'PUT',
-      body: file,
-      headers: { 'Content-Type': file.type },
-    });
-    if (!res.ok) throw new Error(`S3 returned ${res.status}`);
+    if (file.size > maxBytes) {
+      throw new Error(`Images can be up to ${megabytes(maxBytes)}.`);
+    }
 
+    const form = new FormData();
+    for (const [name, value] of Object.entries(upload.fields)) form.append(name, value);
+    form.append('file', file);
+    const res = await fetch(upload.url, { method: 'POST', body: form });
+    if (!res.ok) throw new Error(`The upload was refused (${res.status}).`);
+
+    const { imageKey } = await apiFetch<{ imageKey: string }>(
+      `/projects/${projectId}/images`,
+      required(token),
+      { method: 'POST', body: JSON.stringify({ uploadId }) },
+    );
+    void qc.invalidateQueries({ queryKey: queryKeys.account });
+    void qc.invalidateQueries({ queryKey: queryKeys.projectAccess(projectId) });
     return imageKey;
   };
+}
+
+export function useAccount() {
+  const token = useToken();
+  return useQuery({
+    queryKey: queryKeys.account,
+    enabled: token !== null,
+    queryFn: () => apiFetch<AccountSummary>('/account', token!),
+  });
+}
+
+export function useProjectAccess(projectId: string) {
+  const token = useToken();
+  return useQuery({
+    queryKey: queryKeys.projectAccess(projectId),
+    enabled: token !== null && projectId !== '',
+    queryFn: () => apiFetch<ProjectAccess>(`/projects/${projectId}/access`, token!),
+  });
 }
 
 // --- placements ------------------------------------------------------------
@@ -259,6 +305,8 @@ export function useUpdatePoster(projectId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['projects', projectId, 'posters'] });
       void qc.invalidateQueries({ queryKey: queryKeys.projectView(projectId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.projectAccess(projectId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.account });
     },
   });
 }

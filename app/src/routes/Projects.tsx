@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useScreenView } from '../analytics.js';
-import { useCreateProject, useDeleteProject, useProjectPreviews } from '../api/queries.js';
+import { PLAN_NAMES, countOf } from '../api/planLabels.js';
+import { useAccount, useCreateProject, useDeleteProject, useProjectPreviews } from '../api/queries.js';
 import { ProjectCard } from '../components/ProjectCard.js';
 
 export function Projects() {
   const { data, isLoading, error } = useProjectPreviews();
   const create = useCreateProject();
   const remove = useDeleteProject();
+  const account = useAccount();
   const [name, setName] = useState('');
   useScreenView('projects');
 
@@ -21,15 +23,27 @@ export function Projects() {
   }
 
   const projects = data?.projects ?? [];
+  const summary = account.data;
+  const atLimit = summary !== undefined && summary.usage.projects >= summary.limits.projects;
+  const readOnlyIds = new Set(summary?.readOnlyProjectIds ?? []);
 
   return (
     <div className="page">
       <div className="pagehead">
         <h1>Your projects</h1>
         <span className="muted">
-          {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+          {summary === undefined
+            ? `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`
+            : `${PLAN_NAMES[summary.plan]} plan · ${countOf(summary.usage.projects, summary.limits.projects, 'projects')} · ${countOf(summary.usage.images, summary.limits.images, 'images')}`}
         </span>
       </div>
+
+      {readOnlyIds.size > 0 && (
+        <p className="notice" role="status">
+          You have more projects than the {PLAN_NAMES[summary!.plan]} plan allows, so {readOnlyIds.size === 1 ? 'one is' : `${readOnlyIds.size} are`} read-only.
+          Nothing is deleted: read-only projects can still be opened, printed and deleted.
+        </p>
+      )}
 
       <form
         className="card"
@@ -52,10 +66,15 @@ export function Projects() {
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <button type="submit" className="btn--primary" disabled={create.isPending}>
+          <button type="submit" className="btn--primary" disabled={create.isPending || atLimit}>
             {create.isPending ? 'Creating' : 'Create project'}
           </button>
         </div>
+        {atLimit && (
+          <p className="muted">
+            The {PLAN_NAMES[summary.plan]} plan allows {summary.limits.projects} projects. Delete one to start another.
+          </p>
+        )}
       </form>
 
       {create.error && (
@@ -75,6 +94,7 @@ export function Projects() {
               key={p.id}
               preview={p}
               onDelete={(id) => remove.mutate(id)}
+              readOnly={readOnlyIds.has(p.id)}
             />
           ))}
         </div>
