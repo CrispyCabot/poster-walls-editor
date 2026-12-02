@@ -3,6 +3,9 @@ import { IdSchema } from './ids.js';
 
 const PositiveInches = z.number().positive().finite();
 const NonNegativeInches = z.number().nonnegative().finite();
+export const MAX_OBSTRUCTIONS_PER_WALL = 50;
+export const MAX_PLACEMENTS_PER_WALL = 500;
+
 const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #rrggbb hex color');
 
 export const ObstructionKindSchema = z.enum(['door', 'window', 'outlet', 'generic']);
@@ -25,7 +28,7 @@ export const WallSchema = z.object({
   name: z.string().min(1).max(120),
   widthIn: PositiveInches,
   heightIn: PositiveInches,
-  obstructions: z.array(ObstructionSchema).default([]),
+  obstructions: z.array(ObstructionSchema).max(MAX_OBSTRUCTIONS_PER_WALL).default([]),
   /** Paint colour, so the wall reads the way the room does. */
   backgroundColor: HexColor.default('#FFFFFF'),
 });
@@ -46,7 +49,7 @@ export const PosterSchema = z.object({
    * a circle's diameter, or the box a diamond's points touch.
    */
   shape: z.enum(['rect', 'circle', 'diamond']).default('rect'),
-  imageKey: z.string().optional(),
+  imageKey: z.string().max(300).optional(),
 });
 /** Parsed form: defaulted fields are present. */
 export type Poster = z.infer<typeof PosterSchema>;
@@ -108,7 +111,7 @@ export type CreatePosterInput = z.input<typeof CreatePosterSchema>;
 
 /** The full set of placements for one wall, replaced as a unit. */
 export const PlacementsSchema = z.object({
-  placements: z.array(PlacementSchema),
+  placements: z.array(PlacementSchema).max(MAX_PLACEMENTS_PER_WALL),
 });
 export type Placements = z.infer<typeof PlacementsSchema>;
 

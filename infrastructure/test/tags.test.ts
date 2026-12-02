@@ -137,6 +137,7 @@ describe('component tags', () => {
     expect(only(t, 'AWS::Lambda::Function').component).toBe('api');
     expect(only(t, 'AWS::ApiGatewayV2::Api').component).toBe('api');
     expect(only(t, 'AWS::CloudFront::Distribution').component).toBe('web');
+    expect(only(t, 'AWS::SNS::Topic').component).toBe('monitoring');
     expect(only(t, 'AWS::Route53::HostedZone').component).toBe('dns');
     expect(only(t, 'AWS::CertificateManager::Certificate').component).toBe('dns');
   });

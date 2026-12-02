@@ -134,26 +134,40 @@ function dimensionDistance(p: ProjectPreview, f: BrowseFilters): number {
   return d;
 }
 
-export async function browsePublic(
-  filters: BrowseFilters,
-  limit: number,
-  offset: number,
-): Promise<BrowseResult> {
+const BROWSE_CACHE_MS = 60_000;
+
+interface PublicIndex {
+  at: number;
+  previews: ProjectPreview[];
+  truncated: boolean;
+}
+
+let publicIndex: PublicIndex | undefined;
+
+/** Cached per Lambda instance, so an unauthenticated caller can't turn each request into 121 reads. */
+async function readPublicIndex(): Promise<PublicIndex> {
+  if (publicIndex !== undefined && Date.now() - publicIndex.at < BROWSE_CACHE_MS) return publicIndex;
   const result = await docClient().send(
     new QueryCommand({
       TableName: tableName(),
       IndexName: GSI1,
       KeyConditionExpression: 'GSI1PK = :pk',
       ExpressionAttributeValues: { ':pk': PUBLIC_PARTITION },
-      // Newest first.
       ScanIndexForward: false,
       Limit: BROWSE_CEILING,
     }),
   );
-
   const ids = (result.Items ?? []).map((i) => String(i.id));
-  const previews = await previewsFor(ids);
+  publicIndex = { at: Date.now(), previews: await previewsFor(ids), truncated: result.LastEvaluatedKey !== undefined };
+  return publicIndex;
+}
 
+export async function browsePublic(
+  filters: BrowseFilters,
+  limit: number,
+  offset: number,
+): Promise<BrowseResult> {
+  const { previews, truncated } = await readPublicIndex();
   const filtered = previews.filter((p) => matches(p, filters));
 
   const wantsDimensions =
@@ -165,7 +179,7 @@ export async function browsePublic(
   return {
     projects: filtered.slice(offset, offset + limit),
     total: filtered.length,
-    truncated: result.LastEvaluatedKey !== undefined,
+    truncated,
   };
 }
 

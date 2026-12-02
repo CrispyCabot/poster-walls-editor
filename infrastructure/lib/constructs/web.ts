@@ -47,6 +47,7 @@ export class WebConstruct extends Construct {
     this.imagesBucket = new s3.Bucket(this, 'ImagesBucket', {
       ...bucketDefaults,
       removalPolicy: RemovalPolicy.RETAIN,
+      versioned: true,
       cors: [{
         allowedMethods: [s3.HttpMethods.POST],
         allowedOrigins: ['*'],
@@ -57,6 +58,9 @@ export class WebConstruct extends Construct {
         // Originals wait here only until the API re-encodes them.
         { id: 'expire-incoming-uploads', prefix: 'incoming/', expiration: Duration.days(1) },
         { id: 'abort-incomplete-uploads', abortIncompleteMultipartUploadAfter: Duration.days(1) },
+        // Versioning is only a short undo window for deleted or overwritten images.
+        { id: 'expire-old-versions', noncurrentVersionExpiration: Duration.days(7) },
+        { id: 'clear-delete-markers', expiredObjectDeleteMarker: true },
       ],
     });
 
@@ -85,6 +89,7 @@ export class WebConstruct extends Construct {
 
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
       ...customDomain,
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
       defaultRootObject: 'index.html',
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(this.webBucket as s3.IBucket),

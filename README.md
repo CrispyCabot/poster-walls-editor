@@ -105,6 +105,19 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
   is removed when the last poster using it goes.
 - Images uploaded before limits existed (`i/<uuid>.<ext>`) are left as they
   are and don't count toward the image limit.
+- A wall takes at most 50 obstructions and 500 placements.
+
+## Cost and abuse guards
+
+- API Gateway throttles to 50 requests a second (burst 100) across the API.
+- `GET /public/projects` caches the public index for a minute per Lambda.
+- CloudFront uses price class 100. The images bucket is versioned, and old
+  versions expire after 7 days.
+- Wall snapshots resize each image with sharp to its frame size, fetch each
+  image once, and skip images over 10 MB.
+- CloudWatch alarms on API errors, 5xx responses and traffic spikes go to the
+  `poster-walls-editor-alerts` SNS topic. Subscribe an email to it in the SNS
+  console to receive them.
 
 ## Docs
 

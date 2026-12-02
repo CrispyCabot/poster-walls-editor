@@ -1,7 +1,7 @@
 import { Resvg } from '@resvg/resvg-wasm';
 import type { Poster, Wall } from '@pwe/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { downscale, encodePng, layoutWall, loadArtwork, renderPng, wallSvg } from './snapshot.js';
+import { layoutWall, loadArtwork, renderPng, wallSvg } from './snapshot.js';
 
 const BLUE_JPEG = Buffer.from(
   '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/2wBDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD4/ooor/qoP+a8/9k=',
@@ -57,12 +57,18 @@ describe('wall snapshots', () => {
     expect(pixel(wallSvg(wall, layout, artwork), p.x + p.w / 2, p.y + p.h / 2)).toEqual([255, 255, 255]);
   });
 
-  it('encodes and shrinks raw pixels', async () => {
-    const rgba = new Uint8Array(4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : 200));
-    const small = downscale(4, 4, rgba, 2);
-    expect(small).toMatchObject({ width: 2, height: 2 });
-    const uri = `data:image/png;base64,${encodePng(small.width, small.height, small.rgba).toString('base64')}`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><image href="${uri}" width="2" height="2"/></svg>`;
-    expect(pixel(svg, 1, 1)).toEqual([200, 200, 200]);
+
+  it('fetches each poster image once, however often it hangs', async () => {
+    const layout = layoutWall(wall, [poster], [
+      { posterId: 'p', centerXIn: 30, centerYIn: 25 },
+      { posterId: 'p', centerXIn: 70, centerYIn: 25 },
+    ]);
+    let fetches = 0;
+    const artwork = await loadArtwork(layout, async () => {
+      fetches++;
+      return BLUE_JPEG;
+    });
+    expect(fetches).toBe(1);
+    expect(artwork.size).toBe(1);
   });
 });

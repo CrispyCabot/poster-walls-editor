@@ -5,6 +5,7 @@ import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
+import { AlarmsConstruct } from './constructs/alarms.js';
 import { ApiConstruct } from './constructs/api.js';
 import { DataConstruct } from './constructs/data.js';
 import { WebConstruct } from './constructs/web.js';
@@ -113,6 +114,8 @@ export class MainStack extends Stack {
     web.imagesBucket.grantDelete(api.fn, 'incoming/*');
     web.imagesBucket.grantPut(api.fn, 'i/uploads/*');
     web.imagesBucket.grantDelete(api.fn, 'i/uploads/*');
+
+    new AlarmsConstruct(this, 'Alarms', { fn: api.fn, httpApi: api.httpApi });
 
     if (api.domain !== undefined) {
       const toDistribution = route53.RecordTarget.fromAlias(

@@ -2,13 +2,14 @@ import { fitToViewport, outerSize, wallToScreen } from '@pwe/layout-engine';
 import { type Obstruction, type Placement, type Poster, type Wall, imagePath } from '@pwe/shared';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
-import { deflateSync } from 'node:zlib';
 import { Resvg, initWasm as initResvg } from '@resvg/resvg-wasm';
-import decodeWebp, { init as initWebp } from '@jsquash/webp/decode.js';
+import sharp from 'sharp';
 
 export const SNAPSHOT_LONGEST_SIDE_PX = 1200;
 const PADDING_PX = 16;
-const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_INPUT_PIXELS = 50_000_000;
+const MAX_ARTWORKS = 60;
 
 const KIND_FILL: Record<Obstruction['kind'], string> = {
   door: '#d6d6d6',
@@ -36,99 +37,20 @@ export function cloudFrontImageFetcher(baseUrl: string | undefined): ImageFetche
 const wasmFile = (specifier: string) => readFile(createRequire(import.meta.url).resolve(specifier));
 
 let resvgReady: Promise<void> | undefined;
-let webpReady: Promise<void> | undefined;
 
 const ensureResvg = () => (resvgReady ??= wasmFile('@resvg/resvg-wasm/index_bg.wasm').then(initResvg));
-const ensureWebp = () =>
-  (webpReady ??= wasmFile('@jsquash/webp/codec/dec/webp_dec.wasm').then((bytes) =>
-    initWebp({ wasmBinary: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }),
-  ));
-
-type ImageFormat = 'png' | 'jpeg' | 'gif' | 'webp';
-
-function sniff(bytes: Uint8Array): ImageFormat | null {
-  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
-  if (bytes[0] === 0x89 && ascii(1, 4) === 'PNG') return 'png';
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'jpeg';
-  if (ascii(0, 3) === 'GIF') return 'gif';
-  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'webp';
-  return null;
-}
-
-const crcTable = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (const b of bytes) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function pngChunk(type: string, data: Uint8Array): Buffer {
-  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const out = Buffer.alloc(body.length + 8);
-  out.writeUInt32BE(data.length, 0);
-  body.copy(out, 4);
-  out.writeUInt32BE(crc32(body), body.length + 4);
-  return out;
-}
-
-export function encodePng(width: number, height: number, rgba: Uint8Array): Buffer {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 6, 0, 0, 0], 8);
-  const rows = Buffer.alloc((width * 4 + 1) * height);
-  for (let y = 0; y < height; y++) rows.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    pngChunk('IHDR', header),
-    pngChunk('IDAT', deflateSync(rows)),
-    pngChunk('IEND', new Uint8Array()),
-  ]);
-}
-
-export function downscale(width: number, height: number, rgba: Uint8Array, maxSide: number) {
-  const factor = Math.max(1, Math.ceil(Math.max(width, height) / maxSide));
-  if (factor === 1) return { width, height, rgba };
-  const w = Math.floor(width / factor);
-  const h = Math.floor(height / factor);
-  const out = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const sum = [0, 0, 0, 0];
-      for (let dy = 0; dy < factor; dy++) {
-        for (let dx = 0; dx < factor; dx++) {
-          const i = ((y * factor + dy) * width + x * factor + dx) * 4;
-          for (let ch = 0; ch < 4; ch++) sum[ch]! += rgba[i + ch]!;
-        }
-      }
-      for (let ch = 0; ch < 4; ch++) out[(y * w + x) * 4 + ch] = sum[ch]! / (factor * factor);
-    }
-  }
-  return { width: w, height: h, rgba: out };
-}
-
-async function asResvgInput(bytes: Uint8Array): Promise<string | null> {
-  const format = sniff(bytes);
-  if (format === null) return null;
-  if (format !== 'webp') return `data:image/${format};base64,${Buffer.from(bytes).toString('base64')}`;
-  await ensureWebp();
-  const decoded = await decodeWebp(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
-  const small = downscale(decoded.width, decoded.height, new Uint8Array(decoded.data.buffer, decoded.data.byteOffset, decoded.data.byteLength), SNAPSHOT_LONGEST_SIDE_PX);
-  return `data:image/png;base64,${encodePng(small.width, small.height, small.rgba).toString('base64')}`;
-}
 
 async function fitArtwork(bytes: Uint8Array, width: number, height: number): Promise<string | null> {
-  const source = await asResvgInput(bytes);
-  if (source === null) return null;
-  const w = Math.max(1, Math.ceil(width));
-  const h = Math.max(1, Math.ceil(height));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image href="${source}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/></svg>`;
-  return `data:image/png;base64,${Buffer.from(await renderPng(svg)).toString('base64')}`;
+  try {
+    const png = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
+      .rotate()
+      .resize(Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height)), { fit: 'cover' })
+      .png()
+      .toBuffer();
+    return `data:image/png;base64,${png.toString('base64')}`;
+  } catch {
+    return null;
+  }
 }
 
 interface Drawn {
@@ -182,13 +104,14 @@ export function layoutWall(wall: Wall, posters: Poster[], placements: Placement[
 }
 
 export async function loadArtwork(layout: WallLayout, fetchImage: ImageFetcher): Promise<Map<string, string>> {
-  const fetched = await Promise.all(
-    layout.posters.map(async ({ poster, art }) => ({ poster, art, bytes: poster.imageKey === undefined ? null : await fetchImage(poster.imageKey) })),
-  );
+  const boxes = new Map<string, { poster: Poster; art: Drawn['art'] }>();
+  for (const { poster, art } of layout.posters) {
+    if (poster.imageKey !== undefined && !boxes.has(poster.id) && boxes.size < MAX_ARTWORKS) boxes.set(poster.id, { poster, art });
+  }
   const artwork = new Map<string, string>();
-  for (const { poster, art, bytes } of fetched) {
-    if (bytes === null || artwork.has(poster.id)) continue;
-    const uri = await fitArtwork(bytes, art.w, art.h).catch(() => null);
+  for (const { poster, art } of boxes.values()) {
+    const bytes = await fetchImage(poster.imageKey!);
+    const uri = bytes === null ? null : await fitArtwork(bytes, art.w, art.h);
     if (uri !== null) artwork.set(poster.id, uri);
   }
   return artwork;

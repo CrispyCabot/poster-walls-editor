@@ -12,7 +12,10 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const WASM_PACKAGES = ['@resvg/resvg-wasm', '@jsquash/webp'];
+const WASM_PACKAGES = ['@resvg/resvg-wasm'];
+
+export const API_RATE_LIMIT = 50;
+export const API_BURST_LIMIT = 100;
 
 // Native, so it is installed for the Lambda's platform rather than bundled.
 const SHARP_VERSION = (
@@ -63,7 +66,6 @@ export class ApiConstruct extends Construct {
       handler: 'handler',
       runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
-      // Wall snapshots decode full-size poster photos in WebAssembly.
       memorySize: 1024,
       timeout: Duration.seconds(29),
       logGroup,
@@ -116,5 +118,8 @@ export class ApiConstruct extends Construct {
       // ("SectionAlreadyContains") at synth time.
       defaultIntegration: new HttpLambdaIntegration('DefaultIntegration', this.fn),
     });
+
+    const stage = this.httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage;
+    stage.defaultRouteSettings = { throttlingRateLimit: API_RATE_LIMIT, throttlingBurstLimit: API_BURST_LIMIT };
   }
 }

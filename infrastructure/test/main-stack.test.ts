@@ -207,3 +207,34 @@ describe('upload limits', () => {
     });
   });
 });
+
+describe('cost and abuse guards', () => {
+  it('throttles the API', () => {
+    synth().hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      DefaultRouteSettings: { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100 },
+    });
+  });
+
+  it('serves from the cheapest CloudFront price class', () => {
+    synth().hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({ PriceClass: 'PriceClass_100' }),
+    });
+  });
+
+  it('versions images with a short undo window', () => {
+    synth().hasResourceProperties('AWS::S3::Bucket', {
+      VersioningConfiguration: { Status: 'Enabled' },
+      LifecycleConfiguration: {
+        Rules: Match.arrayWith([Match.objectLike({ NoncurrentVersionExpiration: { NoncurrentDays: 7 } })]),
+      },
+    });
+  });
+
+  it('alarms on errors and traffic spikes', () => {
+    const template = synth();
+    template.hasResourceProperties('AWS::SNS::Topic', { TopicName: 'poster-walls-editor-alerts' });
+    for (const name of ['poster-walls-editor-api-errors', 'poster-walls-editor-api-5xx', 'poster-walls-editor-api-traffic-spike']) {
+      template.hasResourceProperties('AWS::CloudWatch::Alarm', { AlarmName: name });
+    }
+  });
+});
