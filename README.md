@@ -111,6 +111,8 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 
 - API Gateway throttles to 50 requests a second (burst 100) across the API.
 - `GET /public/projects` caches the public index for a minute per Lambda.
+- A WAF web ACL on CloudFront answers 429 to any IP that requests more than
+  500 images (`/i/*`) in five minutes. Costs about $6 a month.
 - CloudFront uses price class 100. The images bucket is versioned, and old
   versions expire after 7 days.
 - Wall snapshots resize each image with sharp to its frame size, fetch each

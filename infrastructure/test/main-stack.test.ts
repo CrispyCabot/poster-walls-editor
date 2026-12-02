@@ -238,3 +238,26 @@ describe('cost and abuse guards', () => {
     }
   });
 });
+
+describe('image rate limit', () => {
+  it('blocks one IP that pulls too many images in five minutes', () => {
+    const template = synth();
+    template.hasResourceProperties('AWS::WAFv2::WebACL', {
+      Name: 'poster-walls-editor-image-rate-limit',
+      Scope: 'CLOUDFRONT',
+      Rules: [Match.objectLike({
+        Action: { Block: { CustomResponse: { ResponseCode: 429 } } },
+        Statement: {
+          RateBasedStatement: Match.objectLike({
+            Limit: 500,
+            AggregateKeyType: 'IP',
+            ScopeDownStatement: { ByteMatchStatement: Match.objectLike({ SearchString: '/i/', PositionalConstraint: 'STARTS_WITH' }) },
+          }),
+        },
+      })],
+    });
+    template.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({ WebACLId: Match.anyValue() }),
+    });
+  });
+});

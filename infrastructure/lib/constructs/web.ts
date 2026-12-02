@@ -3,7 +3,11 @@ import type * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import { Construct } from 'constructs';
+
+/** Image requests one IP may make in five minutes before CloudFront answers 429. */
+export const IMAGE_REQUESTS_PER_5_MIN = 500;
 
 export interface WebConstructProps {
   /**
@@ -87,8 +91,46 @@ export class WebConstruct extends Construct {
           }
         : {};
 
+    // CLOUDFRONT-scoped, so the stack must stay in us-east-1 (it already does for the certificate).
+    const imageRateLimit = new wafv2.CfnWebACL(this, 'ImageRateLimit', {
+      name: 'poster-walls-editor-image-rate-limit',
+      scope: 'CLOUDFRONT',
+      defaultAction: { allow: {} },
+      visibilityConfig: {
+        cloudWatchMetricsEnabled: true,
+        metricName: 'poster-walls-editor-image-rate-limit',
+        sampledRequestsEnabled: true,
+      },
+      rules: [{
+        name: 'limit-image-requests-per-ip',
+        priority: 0,
+        action: { block: { customResponse: { responseCode: 429 } } },
+        statement: {
+          rateBasedStatement: {
+            limit: IMAGE_REQUESTS_PER_5_MIN,
+            evaluationWindowSec: 300,
+            aggregateKeyType: 'IP',
+            scopeDownStatement: {
+              byteMatchStatement: {
+                fieldToMatch: { uriPath: {} },
+                positionalConstraint: 'STARTS_WITH',
+                searchString: '/i/',
+                textTransformations: [{ priority: 0, type: 'NONE' }],
+              },
+            },
+          },
+        },
+        visibilityConfig: {
+          cloudWatchMetricsEnabled: true,
+          metricName: 'poster-walls-editor-image-requests-per-ip',
+          sampledRequestsEnabled: true,
+        },
+      }],
+    });
+
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
       ...customDomain,
+      webAclId: imageRateLimit.attrArn,
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
       defaultRootObject: 'index.html',
       defaultBehavior: {
