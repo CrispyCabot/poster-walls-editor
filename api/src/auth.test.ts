@@ -9,7 +9,7 @@ interface ErrorBody {
 
 const verify = async (token: string) => {
   if (token !== 'good-token') throw new Error('bad token');
-  return { sub: 'user-123', username: 'chris' };
+  return { sub: 'user-123', username: 'chris', groups: [] };
 };
 
 const app = () => createApp({ verify });

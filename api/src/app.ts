@@ -8,9 +8,16 @@ import {
   type TokenVerifier,
 } from './auth.js';
 import { errorHandler, notFound } from './errors.js';
+import type { ImageStore } from './images/ImageStore.js';
+import { s3ImageStore } from './images/s3Store.js';
+import type { AccountDb } from './limits/AccountDb.js';
+import { defaultAccountDb } from './limits/defaultAccountDb.js';
+import { createGuard } from './limits/guard.js';
 import { type FetchLike, registerOAuthRoutes } from './mcp/oauth.js';
 import { registerMcpRoutes } from './mcp/routes.js';
 import { type ProjectDb, defaultProjectDb, registerProjectRoutes } from './routes/projects.js';
+import { registerAccountRoutes } from './routes/account.js';
+import { registerImageRoutes } from './routes/images.js';
 import { type BrowseDb, defaultBrowseDb, registerBrowseRoutes } from './routes/browse.js';
 import { type PosterDb, defaultPosterDb, registerPosterRoutes } from './routes/posters.js';
 import { type WallDb, defaultWallDb, registerWallRoutes } from './routes/walls.js';
@@ -23,6 +30,8 @@ export interface AppDeps {
   wallDb?: WallDb;
   posterDb?: PosterDb;
   browseDb?: BrowseDb;
+  accountDb?: AccountDb;
+  imageStore?: ImageStore;
   oauthFetch?: FetchLike;
 }
 
@@ -54,10 +63,21 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   // Mounted before the project routes: Hono matches in registration order, so
   // /projects/previews must be declared ahead of /projects/:id or "previews"
   // gets captured as a project id.
+  const projectDb = deps.db ?? defaultProjectDb;
+  const posterDb = deps.posterDb ?? defaultPosterDb;
+  const guard = createGuard({
+    projectDb,
+    posterDb,
+    accountDb: deps.accountDb ?? defaultAccountDb,
+    imageStore: deps.imageStore ?? s3ImageStore,
+  });
+
   registerBrowseRoutes(app, requireAuth, optionalAuth, deps.browseDb ?? defaultBrowseDb);
-  registerProjectRoutes(app, requireAuth, deps.db ?? defaultProjectDb);
-  registerWallRoutes(app, requireAuth, deps.wallDb ?? defaultWallDb);
-  registerPosterRoutes(app, requireAuth, deps.posterDb ?? defaultPosterDb);
+  registerAccountRoutes(app, requireAuth, guard);
+  registerProjectRoutes(app, requireAuth, projectDb, guard);
+  registerWallRoutes(app, requireAuth, deps.wallDb ?? defaultWallDb, guard);
+  registerImageRoutes(app, requireAuth, guard);
+  registerPosterRoutes(app, requireAuth, posterDb, guard);
 
   registerOAuthRoutes(app, deps.oauthFetch);
   registerMcpRoutes(app, verify, (request) => app.fetch(request));

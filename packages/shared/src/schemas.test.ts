@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   type CreateProjectInput,
   CreateProjectSchema,
+  MAX_OBSTRUCTIONS_PER_WALL,
+  MAX_PLACEMENTS_PER_WALL,
   ObstructionSchema,
   PlacementSchema,
+  PlacementsSchema,
   type PosterInput,
   PosterSchema,
   type WallInput,
@@ -128,5 +131,22 @@ describe('request-construction types', () => {
       id: 'w1', name: 'North', widthIn: 144, heightIn: 96,
     };
     expect(WallSchema.parse(input).obstructions).toEqual([]);
+  });
+});
+
+describe('size caps', () => {
+  const obstruction = { id: 'o', kind: 'door', label: 'Door', xIn: 0, yIn: 0, widthIn: 1, heightIn: 1 };
+  const placement = { posterId: 'p', centerXIn: 0, centerYIn: 0 };
+
+  it('caps obstructions per wall', () => {
+    const wall = (n: number) => ({ id: 'w', name: 'W', widthIn: 10, heightIn: 10, obstructions: Array(n).fill(obstruction) });
+    expect(WallSchema.safeParse(wall(MAX_OBSTRUCTIONS_PER_WALL)).success).toBe(true);
+    expect(WallSchema.safeParse(wall(MAX_OBSTRUCTIONS_PER_WALL + 1)).success).toBe(false);
+  });
+
+  it('caps placements per wall', () => {
+    const body = (n: number) => ({ placements: Array(n).fill(placement) });
+    expect(PlacementsSchema.safeParse(body(MAX_PLACEMENTS_PER_WALL)).success).toBe(true);
+    expect(PlacementsSchema.safeParse(body(MAX_PLACEMENTS_PER_WALL + 1)).success).toBe(false);
   });
 });

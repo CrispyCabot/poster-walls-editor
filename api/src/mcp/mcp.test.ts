@@ -7,10 +7,11 @@ import type { BrowseDb } from '../routes/browse.js';
 import type { PosterDb } from '../routes/posters.js';
 import type { ProjectDb } from '../routes/projects.js';
 import type { WallDb } from '../routes/walls.js';
+import { fakeAccountDb, fakeImageStore } from '../testing/fakes.js';
 
 const PID = 'proj-1';
 const TOKEN = 'user-token';
-const user: AuthedUser = { sub: 'user-1', username: 'chris' };
+const user: AuthedUser = { sub: 'user-1', username: 'chris', groups: [] };
 const now = '2026-01-01T00:00:00.000Z';
 
 async function verify(token: string): Promise<AuthedUser> {
@@ -74,7 +75,15 @@ function buildApp(seed: { walls?: Wall[]; posters?: Poster[]; placements?: Recor
     listProjects: db.listProjects,
   } as unknown as BrowseDb;
 
-  const app = createApp({ verify, db, wallDb, posterDb, browseDb });
+  const app = createApp({
+    verify,
+    db,
+    wallDb,
+    posterDb,
+    browseDb,
+    accountDb: fakeAccountDb().db,
+    imageStore: fakeImageStore().store,
+  });
   return { app, db, wallDb, posterDb, placements };
 }
 
@@ -144,6 +153,7 @@ describe('/mcp protocol', () => {
         'create_project',
         'delete_poster',
         'delete_wall',
+        'get_plan_usage',
         'get_project',
         'get_wall_snapshot',
         'list_projects',

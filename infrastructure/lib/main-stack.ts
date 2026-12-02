@@ -5,6 +5,7 @@ import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
+import { AlarmsConstruct } from './constructs/alarms.js';
 import { ApiConstruct } from './constructs/api.js';
 import { DataConstruct } from './constructs/data.js';
 import { WebConstruct } from './constructs/web.js';
@@ -106,9 +107,15 @@ export class MainStack extends Stack {
     api.fn.addEnvironment('API_ORIGIN', apiUrl);
     api.fn.addEnvironment('COGNITO_DOMAIN', `https://${hostedDomain}.auth.${this.region}.amazoncognito.com`);
     api.fn.addEnvironment('MCP_CLIENT_ID', claudeConnectorClient.userPoolClientId);
-    // The API mints presigned PUT URLs, which requires it to hold the
-    // permission it is delegating.
-    web.imagesBucket.grantPut(api.fn);
+    // Presigned POSTs delegate the put on incoming/; the API then re-encodes
+    // into i/uploads/ and deletes the original.
+    web.imagesBucket.grantPut(api.fn, 'incoming/*');
+    web.imagesBucket.grantRead(api.fn, 'incoming/*');
+    web.imagesBucket.grantDelete(api.fn, 'incoming/*');
+    web.imagesBucket.grantPut(api.fn, 'i/uploads/*');
+    web.imagesBucket.grantDelete(api.fn, 'i/uploads/*');
+
+    new AlarmsConstruct(this, 'Alarms', { fn: api.fn, httpApi: api.httpApi });
 
     if (api.domain !== undefined) {
       const toDistribution = route53.RecordTarget.fromAlias(

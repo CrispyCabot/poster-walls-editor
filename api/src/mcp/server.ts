@@ -442,6 +442,18 @@ export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async
   );
 
   server.registerTool(
+    'get_plan_usage',
+    {
+      title: 'Plan and usage',
+      description:
+        'Shows the account’s plan (Free or Pro), its limits on projects, walls, posters and uploaded images, ' +
+        'and how much of each is used. Projects over the plan’s limits are read-only until some are deleted.',
+      annotations: { readOnlyHint: true },
+    },
+    () => run(() => call(api, '/account')),
+  );
+
+  server.registerTool(
     'browse_public_projects',
     {
       title: 'Browse public projects',

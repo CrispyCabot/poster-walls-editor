@@ -156,3 +156,15 @@ describe('PosterPanel', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('plan limits', () => {
+  it('shows usage and swaps the add form for the reason when adding is blocked', () => {
+    renderPanel({
+      usageNote: '50 of 50 posters',
+      blockedReason: 'The Free plan allows 50 posters per project. Delete one to add another.',
+    });
+    expect(screen.getByText('50 of 50 posters')).toBeTruthy();
+    expect(screen.getByText(/allows 50 posters per project/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add poster' })).toBeNull();
+  });
+});

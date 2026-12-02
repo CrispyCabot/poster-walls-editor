@@ -27,6 +27,10 @@ export interface PosterPanelProps {
   onUpload: (file: File) => Promise<string>;
   /** Replaces an existing poster, keeping its id so placements survive. */
   onUpdate: (posterId: string, poster: CreatePosterInput) => Promise<void>;
+  /** Plan usage shown under the heading, such as "12 of 50 posters". */
+  usageNote?: string;
+  /** Why no poster can be added right now; the add form is hidden while set. */
+  blockedReason?: string;
 }
 
 function hangStatus(onThisWall: boolean, onAnyWall: boolean) {
@@ -49,6 +53,8 @@ export function PosterPanel({
   onLocate,
   onUpload,
   onUpdate,
+  usageNote,
+  blockedReason,
 }: PosterPanelProps) {
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -89,6 +95,7 @@ export function PosterPanel({
   return (
     <>
       <h3>Posters</h3>
+      {usageNote !== undefined && <p className="muted">{usageNote}</p>}
 
       {posters.length === 0 ? (
         <p className="muted">None yet. Add one below and drag it onto the wall.</p>
@@ -172,28 +179,32 @@ export function PosterPanel({
         />
       )}
 
-      <form className="card" onSubmit={(e) => void handleSubmit(e)} style={{ marginTop: 16 }}>
-        <h3>Add a poster</h3>
-        <div className="fields">
-          <PosterFields
-            idPrefix="poster"
-            values={values}
-            onChange={setValues}
-            file={file}
-            onFileChange={setFile}
-            imageLabel="Image (optional)"
-            emptyFileLabel="Choose a file"
-          />
+      {blockedReason !== undefined ? (
+        <p className="notice" style={{ marginTop: 16 }}>{blockedReason}</p>
+      ) : (
+        <form className="card" onSubmit={(e) => void handleSubmit(e)} style={{ marginTop: 16 }}>
+          <h3>Add a poster</h3>
+          <div className="fields">
+            <PosterFields
+              idPrefix="poster"
+              values={values}
+              onChange={setValues}
+              file={file}
+              onFileChange={setFile}
+              imageLabel="Image (optional)"
+              emptyFileLabel="Choose a file"
+            />
 
-          <button type="submit" className="btn--primary" disabled={busy || isAdding}>
-            {busy ? 'Uploading…' : 'Add poster'}
-          </button>
-        </div>
+            <button type="submit" className="btn--primary" disabled={busy || isAdding}>
+              {busy ? 'Uploading…' : 'Add poster'}
+            </button>
+          </div>
 
-        {error !== null && (
-          <p className="notice notice--alert" role="alert">{error}</p>
-        )}
-      </form>
+          {error !== null && (
+            <p className="notice notice--alert" role="alert">{error}</p>
+          )}
+        </form>
+      )}
     </>
   );
 }

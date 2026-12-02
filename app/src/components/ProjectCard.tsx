@@ -119,9 +119,11 @@ export interface ProjectCardProps {
   preview: ProjectPreview;
   /** Owner-only controls are hidden when browsing someone else's work. */
   onDelete?: (projectId: string) => void;
+  /** Over the plan's project limit: viewable and deletable only. */
+  readOnly?: boolean;
 }
 
-export function ProjectCard({ preview, onDelete }: ProjectCardProps) {
+export function ProjectCard({ preview, onDelete, readOnly = false }: ProjectCardProps) {
   const posterCount = preview.placements.length;
 
   return (
@@ -141,6 +143,7 @@ export function ProjectCard({ preview, onDelete }: ProjectCardProps) {
               : `${preview.wall.widthIn}" × ${preview.wall.heightIn}"`}
             {' · '}
             {posterCount} {posterCount === 1 ? 'poster' : 'posters'}
+            {readOnly && ' · Read-only'}
           </span>
         </span>
 

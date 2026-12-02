@@ -22,6 +22,7 @@ export class DataConstruct extends Construct {
       billing: dynamodb.Billing.onDemand(),
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       removalPolicy: RemovalPolicy.RETAIN,
+      timeToLiveAttribute: 'expiresAt',
       globalSecondaryIndexes: [
         {
           // Browsing public projects. SPARSE on purpose: only a public

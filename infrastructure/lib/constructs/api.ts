@@ -7,9 +7,22 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const WASM_PACKAGES = ['@resvg/resvg-wasm', '@jsquash/webp'];
+const WASM_PACKAGES = ['@resvg/resvg-wasm'];
+
+export const API_RATE_LIMIT = 50;
+export const API_BURST_LIMIT = 100;
+
+// Native, so it is installed for the Lambda's platform rather than bundled.
+const SHARP_VERSION = (
+  JSON.parse(
+    readFileSync(join(dirname(createRequire(import.meta.url).resolve('sharp')), '..', 'package.json'), 'utf8'),
+  ) as { version: string }
+).version;
 
 export interface ApiConstructProps {
   readonly table: dynamodb.TableV2;
@@ -53,7 +66,6 @@ export class ApiConstruct extends Construct {
       handler: 'handler',
       runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
-      // Wall snapshots decode full-size poster photos in WebAssembly.
       memorySize: 1024,
       timeout: Duration.seconds(29),
       logGroup,
@@ -62,6 +74,7 @@ export class ApiConstruct extends Construct {
         NODE_OPTIONS: '--enable-source-maps',
       },
       bundling: {
+        externalModules: ['@aws-sdk/*', 'sharp'],
         minify: true,
         sourceMap: true,
         define: { 'import.meta.url': '__importMetaUrl' },
@@ -69,8 +82,10 @@ export class ApiConstruct extends Construct {
         commandHooks: {
           beforeBundling: () => [],
           beforeInstall: () => [],
-          afterBundling: (inputDir, outputDir) =>
-            WASM_PACKAGES.map((pkg) => `node -e "require('fs').cpSync(process.argv[1], process.argv[2], { recursive: true })" "${inputDir}/node_modules/${pkg}" "${outputDir}/node_modules/${pkg}"`),
+          afterBundling: (inputDir, outputDir) => [
+            ...WASM_PACKAGES.map((pkg) => `node -e "require('fs').cpSync(process.argv[1], process.argv[2], { recursive: true })" "${inputDir}/node_modules/${pkg}" "${outputDir}/node_modules/${pkg}"`),
+            `npm install --prefix "${outputDir}" --no-save --no-package-lock --no-audit --no-fund --os=linux --cpu=arm64 --libc=glibc sharp@${SHARP_VERSION}`,
+          ],
         },
       },
     });
@@ -103,5 +118,8 @@ export class ApiConstruct extends Construct {
       // ("SectionAlreadyContains") at synth time.
       defaultIntegration: new HttpLambdaIntegration('DefaultIntegration', this.fn),
     });
+
+    const stage = this.httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage;
+    stage.defaultRouteSettings = { throttlingRateLimit: API_RATE_LIMIT, throttlingBurstLimit: API_BURST_LIMIT };
   }
 }
