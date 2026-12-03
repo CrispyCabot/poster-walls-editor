@@ -110,6 +110,9 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 ## Cost and abuse guards
 
 - API Gateway throttles to 50 requests a second (burst 100) across the API.
+- The API Lambda has reserved concurrency of 10 (`API_RESERVED_CONCURRENCY`
+  in `infrastructure/lib/constructs/api.ts`), so it never runs more than 10
+  copies at once. The account kill switch sets it to 0 and restores it.
 - `GET /public/projects` caches the public index for a minute per Lambda.
 - A WAF web ACL on CloudFront answers 429 to any IP that requests more than
   500 images (`/i/*`) in five minutes. Costs about $6 a month.
