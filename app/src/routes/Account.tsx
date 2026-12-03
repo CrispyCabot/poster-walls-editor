@@ -1,0 +1,46 @@
+import { DeleteAccountPanel } from '@chrisbridewell/auth';
+import { useQueryClient } from '@tanstack/react-query';
+import { useScreenView } from '../analytics.js';
+import { deleteAccount } from '../api/deleteAccount.js';
+import { PLAN_NAMES, countOf } from '../api/planLabels.js';
+import { useAccount } from '../api/queries.js';
+import { AccountDataSummary } from '../components/AccountDataSummary.js';
+
+export function Account() {
+  const account = useAccount();
+  const queryClient = useQueryClient();
+  useScreenView('account');
+  const summary = account.data;
+
+  return (
+    <div className="page">
+      <div className="pagehead">
+        <h1>Account</h1>
+      </div>
+
+      <section className="card">
+        <h3>Plan</h3>
+        {summary === undefined ? (
+          <p className="muted">{account.error ? 'Could not load your plan.' : 'Loading…'}</p>
+        ) : (
+          <p>
+            {PLAN_NAMES[summary.plan]} plan · {countOf(summary.usage.projects, summary.limits.projects, 'projects')} ·{' '}
+            {countOf(summary.usage.images, summary.limits.images, 'images')}
+          </p>
+        )}
+      </section>
+
+      <section className="dangerzone" aria-labelledby="danger-zone-title">
+        <h2 id="danger-zone-title">Danger zone</h2>
+        <DeleteAccountPanel
+          appName="Poster Walls"
+          appDataSummary={<AccountDataSummary />}
+          onDelete={async (session) => {
+            await deleteAccount(session.accessToken);
+            queryClient.clear();
+          }}
+        />
+      </section>
+    </div>
+  );
+}

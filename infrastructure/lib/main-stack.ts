@@ -1,10 +1,12 @@
-import { CfnOutput, Duration, Fn, Stack, Tags, type StackProps } from 'aws-cdk-lib';
+import { ArnFormat, CfnOutput, Duration, Fn, Stack, Tags, type StackProps } from 'aws-cdk-lib';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
+import { AccountPurgeConstruct } from './constructs/account-purge.js';
 import { AlarmsConstruct } from './constructs/alarms.js';
 import { ApiConstruct } from './constructs/api.js';
 import { DataConstruct } from './constructs/data.js';
@@ -14,6 +16,7 @@ import { applyStandardTags } from './tags.js';
 /** The subdomain the app lives on. Its zone is delegated; the apex is not. */
 export const DOMAIN_NAME = 'poster-editor.chrisbridewell.dev';
 export const API_DOMAIN_NAME = `api.${DOMAIN_NAME}`;
+export const ACCOUNT_DELETION_FUNCTION = 'account-deletion';
 
 export interface MainStackProps extends StackProps {
   /**
@@ -114,6 +117,23 @@ export class MainStack extends Stack {
     web.imagesBucket.grantDelete(api.fn, 'incoming/*');
     web.imagesBucket.grantPut(api.fn, 'i/uploads/*');
     web.imagesBucket.grantDelete(api.fn, 'i/uploads/*');
+
+    new AccountPurgeConstruct(this, 'AccountPurge', { table: data.table, imagesBucket: web.imagesBucket });
+
+    api.fn.addEnvironment('ACCOUNT_DELETION_FUNCTION', ACCOUNT_DELETION_FUNCTION);
+    api.fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: [
+          this.formatArn({
+            service: 'lambda',
+            resource: 'function',
+            resourceName: ACCOUNT_DELETION_FUNCTION,
+            arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+          }),
+        ],
+      }),
+    );
 
     new AlarmsConstruct(this, 'Alarms', { fn: api.fn, httpApi: api.httpApi });
 

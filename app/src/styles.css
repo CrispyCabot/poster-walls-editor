@@ -954,6 +954,7 @@ button:disabled {
   --cba-muted: var(--text-soft);
   --cba-border: var(--border);
   --cba-danger: var(--danger);
+  --cba-danger-ink: var(--accent-ink);
   --cba-radius: var(--radius);
   --cba-font: var(--font-body);
 }
@@ -963,4 +964,20 @@ button:disabled {
   text-transform: var(--display-transform);
   letter-spacing: var(--display-tracking);
   font-weight: var(--display-weight);
+}
+
+/* --- account ---------------------------------------------------------------- */
+
+.dangerzone {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: var(--border-width) solid var(--danger);
+}
+
+.dangerzone h2 {
+  color: var(--danger);
+}
+
+.dangerzone .cba-card {
+  border-color: var(--danger);
 }

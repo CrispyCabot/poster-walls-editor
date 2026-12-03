@@ -9,6 +9,8 @@ import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
 import { RequireAuth } from './components/RequireAuth.js';
+import { Account } from './routes/Account.js';
+import { DeleteAccount } from './routes/DeleteAccount.js';
 import { Home } from './routes/Home.js';
 import { Project } from './routes/Project.js';
 import { Projects } from './routes/Projects.js';
@@ -41,6 +43,15 @@ createRoot(root).render(
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/sign-in" element={<SignInPage />} />
+            <Route path="/delete-account" element={<DeleteAccount />} />
+            <Route
+              path="/account"
+              element={
+                <RequireAuth>
+                  <Account />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/projects"
               element={

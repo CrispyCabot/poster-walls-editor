@@ -7,6 +7,7 @@ import {
   createOptionalAuthMiddleware,
   type TokenVerifier,
 } from './auth.js';
+import { type RequestAccountDeletion, requestAccountDeletion } from './account/requestAccountDeletion.js';
 import { errorHandler, notFound } from './errors.js';
 import type { ImageStore } from './images/ImageStore.js';
 import { s3ImageStore } from './images/s3Store.js';
@@ -33,6 +34,7 @@ export interface AppDeps {
   accountDb?: AccountDb;
   imageStore?: ImageStore;
   oauthFetch?: FetchLike;
+  requestAccountDeletion?: RequestAccountDeletion;
 }
 
 // `AuthedEnv` types `c.get('user')` on routes behind `requireAuth`. `/health`
@@ -73,7 +75,7 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   });
 
   registerBrowseRoutes(app, requireAuth, optionalAuth, deps.browseDb ?? defaultBrowseDb);
-  registerAccountRoutes(app, requireAuth, guard);
+  registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion);
   registerProjectRoutes(app, requireAuth, projectDb, guard);
   registerWallRoutes(app, requireAuth, deps.wallDb ?? defaultWallDb, guard);
   registerImageRoutes(app, requireAuth, guard);
