@@ -16,6 +16,7 @@ const WASM_PACKAGES = ['@resvg/resvg-wasm'];
 
 export const API_RATE_LIMIT = 50;
 export const API_BURST_LIMIT = 100;
+export const API_RESERVED_CONCURRENCY = 10;
 
 // Native, so it is installed for the Lambda's platform rather than bundled.
 const SHARP_VERSION = (
@@ -68,6 +69,7 @@ export class ApiConstruct extends Construct {
       architecture: lambda.Architecture.ARM_64,
       memorySize: 1024,
       timeout: Duration.seconds(29),
+      reservedConcurrentExecutions: API_RESERVED_CONCURRENCY,
       logGroup,
       environment: {
         TABLE_NAME: props.table.tableName,
