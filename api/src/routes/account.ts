@@ -1,16 +1,43 @@
 import type { Hono, MiddlewareHandler } from 'hono';
-import type { AuthedEnv } from '../auth.js';
+import type { RequestAccountDeletion } from '../account/requestAccountDeletion.js';
+import type { AuthedEnv, AuthedUser } from '../auth.js';
 import { ApiError } from '../errors.js';
 import { editableProjectIds, type Guard } from '../limits/guard.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
+const DELETION_FAILED =
+  "Your account couldn't be deleted right now. Nothing was removed from your sign-in; try again in a few minutes.";
+
+function isConnectorToken(user: AuthedUser): boolean {
+  const connectorClientId = process.env.MCP_CLIENT_ID;
+  return connectorClientId !== undefined && connectorClientId !== '' && user.clientId === connectorClientId;
+}
+
 export function registerAccountRoutes(
   app: Hono<AuthedEnv>,
   requireAuth: MiddlewareHandler,
   guard: Guard,
+  requestDeletion: RequestAccountDeletion,
 ): void {
   const { accountDb, projectDb } = guard.deps;
+
+  app.delete('/account', requireAuth, async (c) => {
+    const user = c.get('user');
+    if (isConnectorToken(user)) {
+      throw new ApiError(403, 'forbidden', 'Accounts can only be deleted in the Poster Walls app.');
+    }
+    let deleted = false;
+    try {
+      const result = await requestDeletion(user.sub);
+      deleted = result.deleted;
+      if (!deleted) console.error(JSON.stringify({ msg: 'account not deleted', failed: result.failed }));
+    } catch (err) {
+      console.error('account deletion request failed', err);
+    }
+    if (!deleted) throw new ApiError(503, 'deletion_failed', DELETION_FAILED);
+    return c.body(null, 204);
+  });
 
   app.get('/account', requireAuth, async (c) => {
     const user = c.get('user');

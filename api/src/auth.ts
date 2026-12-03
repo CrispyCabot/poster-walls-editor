@@ -7,6 +7,8 @@ export interface AuthedUser {
   username: string;
   /** The token's `cognito:groups` claim. */
   groups: string[];
+  /** The app client the token was issued to. */
+  clientId?: string;
 }
 
 export type TokenVerifier = (token: string) => Promise<AuthedUser>;
@@ -71,6 +73,7 @@ export function cognitoVerifier(): TokenVerifier {
       sub: payload.sub,
       username: String(payload.username),
       groups: Array.isArray(groups) ? groups.map(String) : [],
+      clientId: payload.client_id,
     };
   };
 }

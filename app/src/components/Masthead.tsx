@@ -16,6 +16,11 @@ export function Masthead() {
       )}
       <span className="masthead__spacer" />
       {status === 'signed-in' && (
+        <Link className="" to="/account">
+          Account
+        </Link>
+      )}
+      {status === 'signed-in' && (
         <button type="button" className="btn--small" onClick={() => void signOut()}>
           Sign out
         </button>

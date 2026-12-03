@@ -134,7 +134,10 @@ describe('component tags', () => {
     // Cognito resource to tag.
     const t = synthMain();
     expect(only(t, 'AWS::DynamoDB::GlobalTable').component).toBe('data');
-    expect(only(t, 'AWS::Lambda::Function').component).toBe('api');
+    const functions = taggedResources(t)
+      .filter(([, r]) => r.Type === 'AWS::Lambda::Function')
+      .map(([, , tags]) => tags.component);
+    expect(functions.toSorted()).toEqual(['account-deletion', 'api']);
     expect(only(t, 'AWS::ApiGatewayV2::Api').component).toBe('api');
     expect(only(t, 'AWS::CloudFront::Distribution').component).toBe('web');
     expect(only(t, 'AWS::SNS::Topic').component).toBe('monitoring');

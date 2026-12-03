@@ -1,0 +1,64 @@
+# Poster Walls Editor
+
+See README.md for layout, commands, plans and the Claude connector.
+
+## Account deletion
+
+Every app on the shared Cognito pool deletes accounts the same way (see
+`infrastructure/README.md`, "Account deletion", in chrisbridewell-infrastructure).
+
+- **Route**: `DELETE /account` (the API has no version prefix) in
+  `api/src/routes/account.ts`. It verifies the bearer token like every other
+  route, then synchronously invokes the shared `account-deletion` Lambda
+  (`ACCOUNT_DELETION_FUNCTION`) with `{ sub, requestedBy: "poster-walls-editor" }`
+  through `api/src/account/requestAccountDeletion.ts`. `{ deleted: true }` gives
+  204; anything else, including an invoke error, gives 503 `deletion_failed`.
+  Tokens issued to the Claude connector client (`MCP_CLIENT_ID`) get 403, and
+  there is no MCP tool for it.
+- **Purge Lambda**: `poster-walls-editor-account-purge`
+  (`infrastructure/lib/constructs/account-purge.ts`, handler
+  `api/src/accountPurge.ts`, logic in `api/src/account/purgeAccount.ts`).
+  Input `{ sub, email }`; returns `{ projects, items, objects }` counts and
+  throws on any failure. 20 s timeout, reserved concurrency
+  `ACCOUNT_PURGE_RESERVED_CONCURRENCY` (2), log group
+  `/aws/lambda/poster-walls-editor-account-purge`.
+- **Registration**: SSM `StringParameter`
+  `/core/account-deletion/purgers/poster-walls-editor` holds the purge
+  function's name. The API role may invoke only
+  `arn:aws:lambda:<region>:<account>:function:account-deletion`.
+
+### What the purge removes
+
+1. Each project listed under `USER#<sub>` whose `META.ownerId` is the user:
+   every item in `PROJECT#<id>` (walls, posters, layouts), with `META` deleted
+   last so a failed run can be resumed. Public projects go the same way, which
+   also removes them from the `GSI1` browse index.
+2. Images: every version and delete marker under `i/uploads/<sub>/` and
+   `incoming/<sub>/`, plus pre-limits images (`i/<uuid>.<ext>`) that the user's
+   posters point at. Versions are removed too, so nothing waits out the
+   bucket's 7-day undo window. CloudFront may serve a cached copy until it
+   expires at the edge.
+3. Everything left in `USER#<sub>`: `PROFILE` (plan and limit overrides),
+   project index entries, `IMAGE#` records and `UPLOAD#` rate-limit entries.
+
+The Claude connector stores nothing per user (OAuth is proxied to Cognito), and
+there are no push tokens. Every step reads current state, so running it twice,
+or for a user with no data, is safe.
+
+### Shared data
+
+Projects have a single owner and no members or collaborators, so nothing is
+shared with other accounts: everything the user owns is deleted, and no other
+user's data is touched. Public projects are published content and are deleted
+with the account. The unused `SHARE#<token>` key shape has no items.
+
+### UI
+
+- `/account` (behind sign-in, linked from the masthead) shows the plan and a
+  danger-zone `DeleteAccountPanel` at the bottom.
+- `/delete-account` works signed out: `DeleteAccountPage` inside
+  `CognitoAuthProvider`, outside `RequireAuth`. CloudFront's 403/404 to
+  `index.html` fallback serves it.
+- Both call `app/src/api/deleteAccount.ts` with the session's access token and
+  clear the React Query cache on success. `AccountDataSummary` lists what is
+  deleted.

@@ -134,3 +134,11 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 
 Under construction. The foundation — monorepo, AWS infrastructure, and login —
 is being built first; the wall editor comes after.
+
+## Account deletion
+
+Users delete their account at `/account` or, signed out, at `/delete-account`.
+`DELETE /account` asks the shared `account-deletion` Lambda to remove the user
+everywhere; this app's part is the `poster-walls-editor-account-purge` Lambda,
+registered at SSM `/core/account-deletion/purgers/poster-walls-editor`. Details
+are in CLAUDE.md.
