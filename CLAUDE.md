@@ -2,6 +2,12 @@
 
 See README.md for layout, commands, plans and the Claude connector.
 
+## Google Play and the privacy policy
+
+The website is live and covered by the shared privacy policy at `https://chrisbridewell.dev/privacy` (`app/src/routes/Privacy.tsx` in CrispyCabot/chrisbridewell-home-website). A Play listing is planned as `dev.chrisbridewell.posterwallseditor` once the Android app exists, drafted in CrispyCabot/chrisbridewell-app-monetization `docs/play-store/poster-walls-editor.md`.
+
+When a change touches data collected or shared (new fields, uploads, analytics, third-party services), sign-in or account deletion, update the privacy policy in the same task. Once the app is on Play, also follow the Play upkeep rule in agent-rules: keep the Data safety answers, store listing, content rating, target audience and reviewer App access notes current, update the drafts in the monetization repo, and end the task by telling the owner exactly which Play Console field to change and the new value.
+
 ## Account deletion
 
 Every app on the shared Cognito pool deletes accounts the same way (see
