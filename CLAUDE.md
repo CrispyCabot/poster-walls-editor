@@ -8,6 +8,8 @@ The website is live and covered by the shared privacy policy at `https://chrisbr
 
 When a change touches data collected or shared (new fields, uploads, analytics, third-party services), sign-in or account deletion, update the privacy policy in the same task. Once the app is on Play, also follow the Play upkeep rule in agent-rules: keep the Data safety answers, store listing, content rating, target audience and reviewer App access notes current, update the drafts in the monetization repo, and end the task by telling the owner exactly which Play Console field to change and the new value.
 
+Console links and which account owns each console are in the README's "Consoles and accounts" section and in `docs/accounts-and-consoles.md` in CrispyCabot/chrisbridewell-app-monetization. When a console ID, link, owning account or the app's Play status changes, update both. This repo is public, so it names the accounts only as the personal Google account and the Play developer account, never their addresses.
+
 ## Account deletion
 
 Every app on the shared Cognito pool deletes accounts the same way (see
