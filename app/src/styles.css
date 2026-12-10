@@ -456,6 +456,32 @@ button:disabled {
   flex: 1 1 auto;
 }
 
+.stage-hint {
+  margin: 0;
+  font-size: 0.85em;
+}
+
+.stage-hint kbd {
+  font-family: inherit;
+  padding: 0 4px;
+  border: var(--border-width) solid var(--border);
+  border-radius: 3px;
+}
+
+.stage-hint__touch {
+  display: none;
+}
+
+@media (hover: none) {
+  .stage-hint__pointer {
+    display: none;
+  }
+
+  .stage-hint__touch {
+    display: inline;
+  }
+}
+
 .poster-chip {
   display: flex;
   align-items: center;

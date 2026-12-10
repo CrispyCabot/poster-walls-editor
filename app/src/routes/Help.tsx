@@ -29,7 +29,8 @@ export function Help() {
         </li>
         <li>
           <strong>Arrange</strong>: drag posters onto the wall. Everything is to scale, so what fits on screen
-          fits on the wall.
+          fits on the wall. Posters snap into line with each other, obstructions and the wall edges; hold Alt
+          (Option on Mac) while dragging to place one freely, or turn off Snap above the wall on a touch screen.
         </li>
         <li>
           <strong>Print</strong>: the dimensions sheet shows each poster's height from the floor to the bottom of

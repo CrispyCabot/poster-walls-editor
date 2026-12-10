@@ -14,7 +14,7 @@ import {
   wallToScreen,
 } from '@pwe/layout-engine';
 import type { Obstruction, Placement, Poster, Wall } from '@pwe/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getConfig } from '../config.js';
 import { PosterShape } from './PosterShape.js';
 
@@ -33,7 +33,7 @@ export interface WallCanvasProps {
   lengthMode: LengthMode;
   /** Called when a drag ends, with the poster's new centre in inches. */
   onMove: (posterId: string, centerXIn: number, centerYIn: number) => void;
-  /** Snap behaviour. Pass threshold 0 to turn snapping off. */
+  /** Snap behaviour. Pass threshold 0 to turn snapping off. Holding Alt while dragging also turns it off. */
   snapOptions?: SnapOptions;
   /** Posters hung on this wall AND at least one other — drawn with a warning ring. */
   duplicatePosterIds?: Set<string>;
@@ -41,6 +41,8 @@ export interface WallCanvasProps {
   highlight?: { posterId: string; key: number } | null;
   onHighlightEnd?: () => void;
 }
+
+const NO_SNAP: SnapOptions = { threshold: 0, gridIn: 0 };
 
 export function WallCanvas({
   wall,
@@ -60,6 +62,15 @@ export function WallCanvas({
   // round trip to the server on every frame.
   const [preview, setPreview] = useState<Placement | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
+
+  // Releasing Alt on its own would otherwise move focus to the browser's menu on Windows.
+  useEffect(() => {
+    const keepFocus = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') e.preventDefault();
+    };
+    window.addEventListener('keyup', keepFocus);
+    return () => window.removeEventListener('keyup', keepFocus);
+  }, []);
 
   const size = { width: wall.widthIn, height: wall.heightIn };
   const fit = fitToViewport(size, viewport);
@@ -146,7 +157,13 @@ export function WallCanvas({
           })),
         ];
 
-        const snapped = snapCenter(at, moving, targets, size, snapOptions);
+        const snapped = snapCenter(
+          at,
+          moving,
+          targets,
+          size,
+          e.altKey ? NO_SNAP : snapOptions,
+        );
         setGuides(snapped.guides);
         setPreview(
           clamp(
