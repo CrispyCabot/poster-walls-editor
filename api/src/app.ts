@@ -9,6 +9,7 @@ import {
 } from './auth.js';
 import { type RequestAccountDeletion, requestAccountDeletion } from './account/requestAccountDeletion.js';
 import { errorHandler, notFound } from './errors.js';
+import { requestBodyLimit } from './requestBodyLimit.js';
 import type { ImageStore } from './images/ImageStore.js';
 import { s3ImageStore } from './images/s3Store.js';
 import type { AccountDb } from './limits/AccountDb.js';
@@ -50,6 +51,7 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Authorization', 'Content-Type'],
   }));
+  app.use('*', requestBodyLimit);
 
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
