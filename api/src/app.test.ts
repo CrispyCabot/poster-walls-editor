@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createApp } from './app.js';
 import { ApiError } from './errors.js';
+import { MAX_REQUEST_BODY_BYTES } from './requestBodyLimit.js';
 
 /** Shape of the uniform error body, for asserting on parsed JSON. */
 interface ErrorBody {
@@ -88,6 +89,27 @@ describe('error handling', () => {
     expect(rawBody).not.toContain('super-secret-value-xyz');
     const body = JSON.parse(rawBody) as ErrorBody;
     expect(body.error.code).toBe('validation_error');
+  });
+});
+
+describe('request body limit', () => {
+  const post = (bytes: number) =>
+    appWithThrowingRoutes().request('/__validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secretField: 'expected', padding: 'x'.repeat(bytes) }),
+    });
+
+  it('accepts a body under the limit', async () => {
+    expect((await post(MAX_REQUEST_BODY_BYTES - 100)).status).toBe(200);
+  });
+
+  it('rejects a larger body with 413', async () => {
+    const res = await post(MAX_REQUEST_BODY_BYTES);
+    expect(res.status).toBe(413);
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'payload_too_large', message: 'Request body is too large' },
+    });
   });
 });
 

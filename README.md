@@ -115,6 +115,13 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 - The API Lambda has reserved concurrency of 10 (`API_RESERVED_CONCURRENCY`
   in `infrastructure/lib/constructs/api.ts`), so it never runs more than 10
   copies at once. The account kill switch sets it to 0 and restores it.
+- Request bodies over 256 KB get 413 `payload_too_large`
+  (`MAX_REQUEST_BODY_BYTES` in `api/src/requestBodyLimit.ts`). The largest real
+  body, a wall's 500 placements, is about 45 KB; images never pass through the API.
+- The table and its `GSI1` index are capped at 1,000 read and 500 write
+  request units a second (`TABLE_MAX_READ_REQUEST_UNITS` and
+  `TABLE_MAX_WRITE_REQUEST_UNITS` in `infrastructure/lib/constructs/data.ts`).
+  DynamoDB throttles anything above that instead of billing it.
 - `GET /public/projects` caches the public index for a minute per Lambda.
 - A WAF web ACL on CloudFront answers 429 to any IP that requests more than
   500 images (`/i/*`) in five minutes. Costs about $6 a month.
