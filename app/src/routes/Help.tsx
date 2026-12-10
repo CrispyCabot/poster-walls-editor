@@ -34,7 +34,7 @@ export function Help() {
         <li>
           <strong>Print</strong>: the dimensions sheet shows each poster's height from the floor to the bottom of
           its frame and the gap to its neighbours on every side. Without color the posters are numbered for a
-          black-and-white printer; with color they are drawn with their artwork. Choose color without dimensions
+          black-and-white printer; with color they are drawn with their artwork, and a poster with no image shows its name. Choose color without dimensions
           to print just each wall's picture, filling the page. Measurements are in fractions of an inch, rounded to
           the nearest 1/16" unless you pick a coarser step.
         </li>
