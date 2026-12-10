@@ -10,6 +10,21 @@ When a change touches data collected or shared (new fields, uploads, analytics, 
 
 Console links and which account owns each console are in the README's "Consoles and accounts" section and in `docs/accounts-and-consoles.md` in CrispyCabot/chrisbridewell-app-monetization. When a console ID, link, owning account or the app's Play status changes, update both. This repo is public, so it names the accounts only as the personal Google account and the Play developer account, never their addresses.
 
+## Dimensions printout
+
+- `packages/print` (`@pwe/print`) builds the PDF with pdf-lib, so the app's
+  Print buttons and the `get_dimensions_printout` MCP tool produce the same
+  sheet. One page per wall: a diagram, then a table with each poster's size,
+  "From floor" (floor to the bottom of the frame) and the gap to the nearest
+  poster, obstruction or wall edge on each side. Cells word-wrap and rows grow
+  to fit, so nothing is truncated.
+- Black and white numbers the posters in the diagram and the table. Color
+  (`options.wallPictures`) draws each wall from a JPEG of it with its artwork
+  and drops the numbers. The JPEG comes from `renderWallPicture` in
+  `api/src/mcp/snapshot.ts` (the snapshot renderer, cropped to the wall);
+  the app fetches it from `GET /projects/:id/walls/:wallId/picture`, which
+  follows the same access rules as `/projects/:id/view`.
+
 ## Pricing, help and legal links
 
 - `/pricing` and `/help` are public pages. Their first drafts are in

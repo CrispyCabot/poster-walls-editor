@@ -17,6 +17,7 @@ import { defaultAccountDb } from './limits/defaultAccountDb.js';
 import { createGuard } from './limits/guard.js';
 import { type FetchLike, registerOAuthRoutes } from './mcp/oauth.js';
 import { registerMcpRoutes } from './mcp/routes.js';
+import { type ImageFetcher, cloudFrontImageFetcher } from './mcp/snapshot.js';
 import { type ProjectDb, defaultProjectDb, registerProjectRoutes } from './routes/projects.js';
 import { registerAccountRoutes } from './routes/account.js';
 import { registerImageRoutes } from './routes/images.js';
@@ -36,6 +37,7 @@ export interface AppDeps {
   imageStore?: ImageStore;
   oauthFetch?: FetchLike;
   requestAccountDeletion?: RequestAccountDeletion;
+  fetchImage?: ImageFetcher;
 }
 
 // `AuthedEnv` types `c.get('user')` on routes behind `requireAuth`. `/health`
@@ -76,7 +78,13 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
     imageStore: deps.imageStore ?? s3ImageStore,
   });
 
-  registerBrowseRoutes(app, requireAuth, optionalAuth, deps.browseDb ?? defaultBrowseDb);
+  registerBrowseRoutes(
+    app,
+    requireAuth,
+    optionalAuth,
+    deps.browseDb ?? defaultBrowseDb,
+    deps.fetchImage ?? ((key) => cloudFrontImageFetcher(process.env.IMAGE_BASE_URL)(key)),
+  );
   registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion);
   registerProjectRoutes(app, requireAuth, projectDb, guard);
   registerWallRoutes(app, requireAuth, deps.wallDb ?? defaultWallDb, guard);

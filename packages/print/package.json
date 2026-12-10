@@ -1,0 +1,13 @@
+{
+  "name": "@pwe/print",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@pwe/layout-engine": "*",
+    "@pwe/shared": "*",
+    "pdf-lib": "^1.17.1"
+  }
+}

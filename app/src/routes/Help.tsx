@@ -32,8 +32,9 @@ export function Help() {
           fits on the wall.
         </li>
         <li>
-          <strong>Print the dimensions sheet</strong>: it shows exactly where each nail goes, measured from the
-          floor and the wall's left edge.
+          <strong>Print the dimensions sheet</strong>: it shows each poster's height from the floor to the bottom
+          of its frame and the gap to its neighbours on every side. Print dimensions numbers the posters for a
+          black-and-white printer; Print in color draws them with their artwork.
         </li>
       </ol>
 

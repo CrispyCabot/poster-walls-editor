@@ -1,7 +1,7 @@
 import type { Obstruction, Placement, Poster, Wall } from '@pwe/shared';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { buildDimensionsPdf, dimensionsFileName } from './dimensionsPdf.js';
+import { buildDimensionsPdf, dimensionsFileName, wallDimensionRows, wrapText } from './dimensionsPdf.js';
 
 function makeWall(overrides: Partial<Wall> & Pick<Wall, 'id' | 'name'>): Wall {
   return {
@@ -100,9 +100,33 @@ describe('buildDimensionsPdf', () => {
   });
 });
 
+describe('wallDimensionRows', () => {
+  it('measures from the floor to the bottom of the frame', () => {
+    const wall = makeWall({ id: 'w1', name: 'North wall' });
+    const poster = makePoster({ id: 'p1', name: 'Blade Runner' });
+    const rows = wallDimensionRows(wall, [poster], [{ posterId: 'p1', centerXIn: 48, centerYIn: 57 }], 'feet-inches');
+    expect(rows[0]).toMatchObject({ name: '#1 Blade Runner', fromFloor: '3\' 2"' });
+  });
+});
+
+describe('wrapText', () => {
+  it('keeps every word, wrapping long cells onto more lines instead of cutting them', async () => {
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    const text = '12.5" (#6 Dead & Company Cincinnati)';
+    const lines = wrapText(font, text, 8, 60);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(' ')).toBe(text);
+    for (const line of lines) expect(font.widthOfTextAtSize(line, 8)).toBeLessThanOrEqual(60);
+  });
+});
+
 describe('dimensionsFileName', () => {
   it('slugifies the project name', () => {
     expect(dimensionsFileName('My Living Room!')).toBe('my-living-room-dimensions.pdf');
+  });
+
+  it('marks the color version', () => {
+    expect(dimensionsFileName('Parlor', true)).toBe('parlor-dimensions-color.pdf');
   });
 
   it('falls back to a default name when nothing alphanumeric remains', () => {

@@ -16,6 +16,7 @@ api/               Hono API, runs in one Lambda
 infrastructure/    AWS CDK — all cloud resources
 packages/
   layout-engine/   geometry and units, zero dependencies
+  print/           the dimensions PDF, shared by the app and the connector
   shared/          zod schemas shared by app and api
 docs/              design spec and implementation plans
 ```
@@ -78,7 +79,7 @@ VS Code. The panel, its steps and the sign-in redirect allow-list come from
 installed from an `agent-connect-v<version>` release in `app` and `api`.
 
 Tools: `list_projects`, `get_project`, `create_project`, `update_project`,
-`get_wall_snapshot`, `add_wall`, `update_wall`, `delete_wall`, `add_poster`, `update_poster`,
+`get_wall_snapshot`, `get_dimensions_printout`, `add_wall`, `update_wall`, `delete_wall`, `add_poster`, `update_poster`,
 `delete_poster`, `place_poster`, `remove_poster_from_wall`,
 `browse_public_projects`, `get_plan_usage`. Each calls the REST API in-process as the signed-in
 user, so ownership checks and validation match the app. Images can only be

@@ -98,7 +98,7 @@ function rpc(app: App, method: string, params: unknown, token = TOKEN) {
   });
 }
 
-type Content = { type: string; text?: string; data?: string; mimeType?: string };
+type Content = { type: string; text?: string; data?: string; mimeType?: string; resource?: { mimeType?: string; blob?: string } };
 
 async function callTool(app: App, name: string, args: Record<string, unknown> = {}) {
   const res = await rpc(app, 'tools/call', { name, arguments: args });
@@ -153,6 +153,7 @@ describe('/mcp protocol', () => {
         'create_project',
         'delete_poster',
         'delete_wall',
+        'get_dimensions_printout',
         'get_plan_usage',
         'get_project',
         'get_wall_snapshot',
@@ -181,6 +182,18 @@ describe('tools', () => {
       topEdgeIn: 70,
     });
     expect(result.posters[0]).toMatchObject({ id: 'post-1', hasImage: false });
+  });
+
+  it('get_dimensions_printout returns the PDF and its table, with each poster’s height off the floor', async () => {
+    const { app } = buildApp({ placements: { 'wall-1': [{ posterId: 'post-1', centerXIn: 60, centerYIn: 57 }] } });
+    const { isError, content } = await callTool(app, 'get_dimensions_printout', { projectId: PID });
+    expect(isError).toBe(false);
+    expect(JSON.parse(content[0]!.text!)).toMatchObject({
+      fileName: 'living-room-dimensions.pdf',
+      walls: [{ wall: 'Hallway', posters: [{ name: '#1 Mountains', fromFloor: '44"' }] }],
+    });
+    expect(content[1]!.resource).toMatchObject({ mimeType: 'application/pdf' });
+    expect(Buffer.from(content[1]!.resource!.blob!, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
   });
 
   it('update_project keeps unchanged fields and sends the current version', async () => {
@@ -291,6 +304,29 @@ describe('get_wall_snapshot', () => {
       artworkCouldNotBeLoaded: ['Lost'],
     });
     expect(JSON.parse(content[2]!.text!)).toMatchObject({ wall: 'Stairs', posters: [] });
+  });
+
+  it('get_dimensions_printout in color draws the walls with artwork and drops the numbers', async () => {
+    const { app } = buildApp({
+      posters: [poster({ imageKey: 'blue.webp' })],
+      placements: { 'wall-1': [{ posterId: 'post-1', centerXIn: 60, centerYIn: 57 }] },
+    });
+    const { isError, content } = await callTool(app, 'get_dimensions_printout', { projectId: PID, color: true });
+    expect(isError).toBe(false);
+    expect(JSON.parse(content[0]!.text!)).toMatchObject({
+      fileName: 'living-room-dimensions-color.pdf',
+      walls: [{ posters: [{ name: 'Mountains' }] }],
+    });
+    expect(Buffer.from(content[1]!.resource!.blob!, 'base64').toString('latin1')).toContain('/DCTDecode');
+  });
+
+  it('serves a wall picture over REST for the app’s color printout', async () => {
+    const { app } = buildApp({ placements: { 'wall-1': [{ posterId: 'post-1', centerXIn: 60, centerYIn: 57 }] } });
+    const res = await app.request(`/projects/${PID}/walls/wall-1/picture`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('image/jpeg');
+    const missing = await app.request(`/projects/${PID}/walls/nope/picture`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    expect(missing.status).toBe(404);
   });
 
   it('draws only the requested wall', async () => {
