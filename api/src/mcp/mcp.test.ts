@@ -320,6 +320,20 @@ describe('get_wall_snapshot', () => {
     expect(Buffer.from(content[1]!.resource!.blob!, 'base64').toString('latin1')).toContain('/DCTDecode');
   });
 
+  it('get_dimensions_printout in color without dimensions prints only the wall pictures', async () => {
+    const { app } = buildApp({ placements: { 'wall-1': [{ posterId: 'post-1', centerXIn: 60, centerYIn: 57 }] } });
+    const { isError, content } = await callTool(app, 'get_dimensions_printout', { projectId: PID, color: true, dimensions: false });
+    expect(isError).toBe(false);
+    expect(JSON.parse(content[0]!.text!)).toEqual({ fileName: 'living-room-walls-color.pdf' });
+    expect(Buffer.from(content[1]!.resource!.blob!, 'base64').toString('latin1')).toContain('/DCTDecode');
+  });
+
+  it('get_dimensions_printout refuses a printout with neither color nor dimensions', async () => {
+    const { app } = buildApp();
+    const { isError } = await callTool(app, 'get_dimensions_printout', { projectId: PID, dimensions: false });
+    expect(isError).toBe(true);
+  });
+
   it('serves a wall picture over REST for the app’s color printout', async () => {
     const { app } = buildApp({ placements: { 'wall-1': [{ posterId: 'post-1', centerXIn: 60, centerYIn: 57 }] } });
     const res = await app.request(`/projects/${PID}/walls/wall-1/picture`, { headers: { Authorization: `Bearer ${TOKEN}` } });

@@ -1,7 +1,7 @@
 import type { Obstruction, Placement, Poster, Wall } from '@pwe/shared';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { buildDimensionsPdf, dimensionsFileName, wallDimensionRows, wrapText } from './dimensionsPdf.js';
+import { buildDimensionsPdf, printoutFileName, wallDimensionRows, wrapText } from './dimensionsPdf.js';
 
 function makeWall(overrides: Partial<Wall> & Pick<Wall, 'id' | 'name'>): Wall {
   return {
@@ -100,6 +100,36 @@ describe('buildDimensionsPdf', () => {
   });
 });
 
+const TINY_JPEG = new Uint8Array(
+  Buffer.from(
+  '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCWAAqu/9k=',
+    'base64',
+  ),
+);
+
+describe('buildDimensionsPdf without dimensions', () => {
+  it('prints one page per wall, turned to match the wall', async () => {
+    const walls = [
+      makeWall({ id: 'w1', name: 'Wide', widthIn: 140, heightIn: 96 }),
+      makeWall({ id: 'w2', name: 'Tall', widthIn: 60, heightIn: 96 }),
+    ];
+    const bytes = await buildDimensionsPdf(walls, [], { w1: [], w2: [] }, 'inches', {
+      dimensions: false,
+      wallPictures: { w1: TINY_JPEG, w2: TINY_JPEG },
+    });
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(2);
+    const [wide, tall] = doc.getPages().map((page) => page.getSize());
+    expect(wide!.width).toBeGreaterThan(wide!.height);
+    expect(tall!.height).toBeGreaterThan(tall!.width);
+  });
+
+  it('needs a picture for every wall', async () => {
+    const walls = [makeWall({ id: 'w1', name: 'Wide' })];
+    await expect(buildDimensionsPdf(walls, [], { w1: [] }, 'inches', { dimensions: false })).rejects.toThrow(/picture/);
+  });
+});
+
 describe('wallDimensionRows', () => {
   it('measures from the floor to the bottom of the frame', () => {
     const wall = makeWall({ id: 'w1', name: 'North wall' });
@@ -120,16 +150,20 @@ describe('wrapText', () => {
   });
 });
 
-describe('dimensionsFileName', () => {
+describe('printoutFileName', () => {
   it('slugifies the project name', () => {
-    expect(dimensionsFileName('My Living Room!')).toBe('my-living-room-dimensions.pdf');
+    expect(printoutFileName('My Living Room!')).toBe('my-living-room-dimensions.pdf');
   });
 
   it('marks the color version', () => {
-    expect(dimensionsFileName('Parlor', true)).toBe('parlor-dimensions-color.pdf');
+    expect(printoutFileName('Parlor', { color: true, dimensions: true })).toBe('parlor-dimensions-color.pdf');
+  });
+
+  it('names a pictures-only printout after the walls', () => {
+    expect(printoutFileName('Parlor', { color: true, dimensions: false })).toBe('parlor-walls-color.pdf');
   });
 
   it('falls back to a default name when nothing alphanumeric remains', () => {
-    expect(dimensionsFileName('***')).toBe('poster-walls-dimensions.pdf');
+    expect(printoutFileName('***')).toBe('poster-walls-dimensions.pdf');
   });
 });

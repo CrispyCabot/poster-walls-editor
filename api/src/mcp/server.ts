@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { buildDimensionsPdf, dimensionsFileName, wallDimensionRows } from '@pwe/print';
+import { type PrintChoices, buildDimensionsPdf, printoutFileName, wallDimensionRows } from '@pwe/print';
 import type { Obstruction, Placement, Poster, Project, Wall } from '@pwe/shared';
 import { z } from 'zod';
 import type { ProjectView } from '../db/previews.js';
@@ -174,25 +174,33 @@ async function printout(
   fetchImage: ImageFetcher,
   projectId: string,
   lengthMode: 'inches' | 'feet-inches',
-  color: boolean,
+  choices: PrintChoices,
 ): Promise<CallToolResult> {
+  if (!choices.color && !choices.dimensions) {
+    return { isError: true, content: [{ type: 'text', text: 'Choose color, dimensions or both.' }] };
+  }
   const view = await getView(api, projectId);
   if (view.walls.length === 0) return ok({ message: 'This project has no walls yet.' });
   const wallPictures: Record<string, Uint8Array> = {};
-  if (color) {
+  if (choices.color) {
     for (const wall of view.walls) {
       wallPictures[wall.id] = await renderWallPicture(wall, view.posters, view.placementsByWall[wall.id] ?? [], fetchImage);
     }
   }
-  const bytes = await buildDimensionsPdf(view.walls, view.posters, view.placementsByWall, lengthMode, { wallPictures });
-  const fileName = dimensionsFileName(view.project.name, color);
-  const walls = view.walls.map((wall) => ({
-    wall: wall.name,
-    posters: wallDimensionRows(wall, view.posters, view.placementsByWall[wall.id] ?? [], lengthMode, !color),
-  }));
+  const bytes = await buildDimensionsPdf(view.walls, view.posters, view.placementsByWall, lengthMode, {
+    wallPictures,
+    dimensions: choices.dimensions,
+  });
+  const fileName = printoutFileName(view.project.name, choices);
+  const walls = choices.dimensions
+    ? view.walls.map((wall) => ({
+        wall: wall.name,
+        posters: wallDimensionRows(wall, view.posters, view.placementsByWall[wall.id] ?? [], lengthMode, !choices.color),
+      }))
+    : undefined;
   return {
     content: [
-      { type: 'text', text: JSON.stringify({ fileName, walls }, null, 2) },
+      { type: 'text', text: JSON.stringify(walls === undefined ? { fileName } : { fileName, walls }, null, 2) },
       {
         type: 'resource',
         resource: {
@@ -487,15 +495,20 @@ export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async
         'diagram and, for each hung poster, its size, its height from the floor to the bottom of its frame, and the gap ' +
         'to the nearest poster, obstruction or wall edge on each side. Also returns the same table as text. ' +
         'The default diagram numbers each poster to match the table, for black-and-white printing; color draws the ' +
-        'walls with their artwork instead.',
+        'walls with their artwork instead. Color without dimensions prints just each wall’s picture, filling the page.',
       inputSchema: {
         projectId: projectIdArg,
         lengthMode: z.enum(['inches', 'feet-inches']).default('inches').describe('Show lengths as inches, or as feet and inches.'),
         color: z.boolean().default(false).describe('Draw each wall with its poster artwork instead of numbered boxes.'),
+        dimensions: z
+          .boolean()
+          .default(true)
+          .describe('Include the measurements table. Set false, with color true, to print only the wall pictures.'),
       },
       annotations: { readOnlyHint: true },
     },
-    ({ projectId, lengthMode, color }) => printout(api, fetchImage, projectId, lengthMode, color).catch(fail),
+    ({ projectId, lengthMode, color, dimensions }) =>
+      printout(api, fetchImage, projectId, lengthMode, { color, dimensions }).catch(fail),
   );
 
   server.registerTool(

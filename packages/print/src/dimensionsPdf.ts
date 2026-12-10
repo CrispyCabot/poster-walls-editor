@@ -10,10 +10,12 @@ import type { Obstruction, Placement, Poster, Wall } from '@pwe/shared';
 import { type PDFFont, type PDFImage, type PDFPage, PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import type { DimensionsPdfOptions } from './DimensionsPdfOptions.js';
 import type { PosterRow } from './PosterRow.js';
+import type { PrintChoices } from './PrintChoices.js';
 
 /** US Letter, in points. */
 const PAGE = { width: 612, height: 792 };
 const MARGIN = 40;
+const PICTURE_MARGIN = 18;
 const ROW_HEIGHT = 16;
 const BLACK = rgb(0, 0, 0);
 const GRAY = rgb(0.4, 0.4, 0.4);
@@ -365,11 +367,34 @@ export function wallDimensionRows(
   return measureWall(wall, new Map(posters.map((p) => [p.id, p])), placements, lengthMode, numbered).rows;
 }
 
+/** One page per wall with only its picture, as large as the page allows. */
+function drawPicturePage(doc: PDFDocument, wall: Wall, picture: PDFImage): void {
+  const landscape = wall.widthIn > wall.heightIn;
+  const pageSize = landscape ? { width: PAGE.height, height: PAGE.width } : { ...PAGE };
+  const page = doc.addPage([pageSize.width, pageSize.height]);
+  const fit = fitWallToBox(
+    { width: wall.widthIn, height: wall.heightIn },
+    {
+      x: PICTURE_MARGIN,
+      y: PICTURE_MARGIN,
+      width: pageSize.width - PICTURE_MARGIN * 2,
+      height: pageSize.height - PICTURE_MARGIN * 2,
+    },
+  );
+  page.drawImage(picture, {
+    x: fit.originX,
+    y: fit.originY,
+    width: wall.widthIn * fit.scale,
+    height: wall.heightIn * fit.scale,
+  });
+}
+
 /**
  * Builds a single PDF with one page (or more, if a wall's poster list runs
  * long) per wall: a to-scale diagram plus a table of each poster's height off
  * the floor and its distance to the nearest thing on its left, right, top, and bottom.
  * A wall with a picture in `options.wallPictures` is drawn in color from it, without numbers.
+ * With `options.dimensions` false, each wall gets only its picture, filling the page.
  */
 export async function buildDimensionsPdf(
   walls: Wall[],
@@ -378,6 +403,7 @@ export async function buildDimensionsPdf(
   lengthMode: LengthMode,
   options: DimensionsPdfOptions = {},
 ): Promise<Uint8Array> {
+  const withDimensions = options.dimensions ?? true;
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -386,18 +412,24 @@ export async function buildDimensionsPdf(
   for (const wall of walls) {
     const jpeg = options.wallPictures?.[wall.id];
     const picture = jpeg === undefined ? undefined : await doc.embedJpg(jpeg);
-    drawWallPages(doc, font, boldFont, wall, postersById, placementsByWall[wall.id] ?? [], lengthMode, picture);
+    if (withDimensions) {
+      drawWallPages(doc, font, boldFont, wall, postersById, placementsByWall[wall.id] ?? [], lengthMode, picture);
+    } else {
+      if (picture === undefined) throw new Error(`A picture of ${wall.name} is needed to print it without dimensions.`);
+      drawPicturePage(doc, wall, picture);
+    }
   }
 
   return doc.save();
 }
 
 /** Sanitized for use as a filename across OSes. */
-export function dimensionsFileName(projectName: string, color = false): string {
+export function printoutFileName(projectName: string, choices: PrintChoices = { color: false, dimensions: true }): string {
   const slug = projectName
     .trim()
     .replace(/[^a-z0-9]+/gi, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase();
-  return `${slug === '' ? 'poster-walls' : slug}-dimensions${color ? '-color' : ''}.pdf`;
+  const kind = choices.dimensions ? 'dimensions' : 'walls';
+  return `${slug === '' ? 'poster-walls' : slug}-${kind}${choices.color ? '-color' : ''}.pdf`;
 }

@@ -72,7 +72,7 @@ the site, and open GA → **Admin → DebugView**. Click around and each
 | `poster_added`               | A poster joins a project's library             | `poster_shape`: `rect` / `circle` / `diamond`; `has_image`: `yes` / `no` |
 | `poster_image_set`           | An image is set on an existing poster          | none                                           |
 | `poster_placed`              | A poster is put on a wall (not every drag)     | none                                           |
-| `dimensions_printed`         | The dimensions PDF is downloaded               | `length_mode`: `inches` / `feet-inches`; `color`: `yes` / `no` |
+| `dimensions_printed`         | A printout PDF is downloaded                   | `length_mode`: `inches` / `feet-inches`; `color`: `yes` / `no`; `dimensions`: `yes` / `no` |
 | `project_visibility_changed` | A project is made public or private            | `visibility`: `public` / `private`             |
 
 Page names: `home`, `projects`, `project_editor` (your own project),

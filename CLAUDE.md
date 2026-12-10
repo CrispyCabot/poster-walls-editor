@@ -13,8 +13,9 @@ Console links and which account owns each console are in the README's "Consoles 
 ## Dimensions printout
 
 - `packages/print` (`@pwe/print`) builds the PDF with pdf-lib, so the app's
-  Print buttons and the `get_dimensions_printout` MCP tool produce the same
-  sheet. One page per wall: a diagram, then a table with each poster's size,
+  Print window (`PrintDialog`: Color and Dimensions checkboxes, at least one)
+  and the `get_dimensions_printout` MCP tool (`color`, `dimensions`) produce
+  the same sheet. One page per wall: a diagram, then a table with each poster's size,
   "From floor" (floor to the bottom of the frame) and the gap to the nearest
   poster, obstruction or wall edge on each side. Cells word-wrap and rows grow
   to fit, so nothing is truncated.
@@ -24,6 +25,12 @@ Console links and which account owns each console are in the README's "Consoles 
   `api/src/mcp/snapshot.ts` (the snapshot renderer, cropped to the wall);
   the app fetches it from `GET /projects/:id/walls/:wallId/picture`, which
   follows the same access rules as `/projects/:id/view`.
+- Color without dimensions (`options.dimensions: false`) prints only each
+  wall's picture, one page per wall, scaled to fill the page.
+- The renderer needs `@resvg/resvg-wasm` in the Lambda bundle. The CDK
+  `afterBundling` hook copies it after `npm install` of sharp, because npm
+  prunes packages it did not install; copied first, the wasm file was removed
+  and every snapshot and color print failed with a 500.
 
 ## Pricing, help and legal links
 

@@ -1,4 +1,5 @@
 import { type LengthMode, type SnapOptions, findDuplicatePlacements, formatLength } from '@pwe/layout-engine';
+import type { PrintChoices } from '@pwe/print';
 import type { Obstruction, Placement } from '@pwe/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -26,6 +27,7 @@ import { EditableName } from '../components/EditableName.js';
 import { ObstructionForm } from '../components/ObstructionForm.js';
 import { ObstructionRow } from '../components/ObstructionRow.js';
 import { PosterPanel } from '../components/PosterPanel.js';
+import { PrintDialog } from '../components/PrintDialog.js';
 import { findPosterLocations } from '../components/posterLocations.js';
 import { WallCanvas } from '../components/WallCanvas.js';
 import { WallSettings } from '../components/WallSettings.js';
@@ -110,42 +112,34 @@ function ProjectEditor({ id }: { id: string }) {
   const [wallWidth, setWallWidth] = useState('144');
   const [wallHeight, setWallHeight] = useState('96');
 
-  const [printing, setPrinting] = useState(false);
-  const [printError, setPrintError] = useState<string | null>(null);
+  const [printOpen, setPrintOpen] = useState(false);
 
-  async function handlePrintDimensions(color: boolean) {
+  async function handlePrint({ color, dimensions }: PrintChoices) {
     if (data === undefined) return;
-    setPrintError(null);
-    setPrinting(true);
-    try {
-      if (color && accessToken === null) throw new Error('Sign in again to print in color.');
-      const wallPictures: Record<string, Uint8Array> = {};
-      if (color) {
-        const pictures = await Promise.all(walls.map((w) => fetchWallPicture(id, w.id, accessToken!)));
-        walls.forEach((w, i) => {
-          wallPictures[w.id] = pictures[i]!;
-        });
-      }
-      // Loaded on demand: pdf-lib is a sizeable dependency that most visits to
-      // this page never need.
-      const [{ buildDimensionsPdf, dimensionsFileName }, { downloadPdf }] = await Promise.all([
-        import('@pwe/print'),
-        import('../print/downloadPdf.js'),
-      ]);
-      const bytes = await buildDimensionsPdf(
-        walls,
-        posterList,
-        view.data?.placementsByWall ?? {},
-        lengthMode,
-        { wallPictures },
-      );
-      downloadPdf(bytes, dimensionsFileName(data.project.name, color));
-      logEvent('dimensions_printed', { length_mode: lengthMode, color: color ? 'yes' : 'no' });
-    } catch (err) {
-      setPrintError(`Could not generate the PDF. ${(err as Error).message}`);
-    } finally {
-      setPrinting(false);
+    if (color && accessToken === null) throw new Error('Sign in again to print in color.');
+    const wallPictures: Record<string, Uint8Array> = {};
+    if (color) {
+      const pictures = await Promise.all(walls.map((w) => fetchWallPicture(id, w.id, accessToken!)));
+      walls.forEach((w, i) => {
+        wallPictures[w.id] = pictures[i]!;
+      });
     }
+    // Loaded on demand: pdf-lib is a sizeable dependency that most visits to
+    // this page never need.
+    const [{ buildDimensionsPdf, printoutFileName }, { downloadPdf }] = await Promise.all([
+      import('@pwe/print'),
+      import('../print/downloadPdf.js'),
+    ]);
+    const bytes = await buildDimensionsPdf(walls, posterList, view.data?.placementsByWall ?? {}, lengthMode, {
+      wallPictures,
+      dimensions,
+    });
+    downloadPdf(bytes, printoutFileName(data.project.name, { color, dimensions }));
+    logEvent('dimensions_printed', {
+      length_mode: lengthMode,
+      color: color ? 'yes' : 'no',
+      dimensions: dimensions ? 'yes' : 'no',
+    });
   }
 
   if (isLoading) return <p className="notice">Loading project…</p>;
@@ -234,27 +228,16 @@ function ProjectEditor({ id }: { id: string }) {
           />
         )}
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn--small"
-            disabled={printing || walls.length === 0}
-            onClick={() => void handlePrintDimensions(false)}
-          >
-            {printing ? 'Preparing PDF…' : 'Print dimensions'}
-          </button>
-          <button
-            type="button"
-            className="btn--small"
-            disabled={printing || walls.length === 0}
-            onClick={() => void handlePrintDimensions(true)}
-          >
-            Print in color
-          </button>
-        </div>
-        {printError !== null && (
-          <p className="notice notice--alert" role="alert">{printError}</p>
-        )}
+        <button
+          type="button"
+          className="btn--small"
+          style={{ marginTop: 12 }}
+          disabled={walls.length === 0}
+          onClick={() => setPrintOpen(true)}
+        >
+          Print
+        </button>
+        {printOpen && <PrintDialog onPrint={handlePrint} onClose={() => setPrintOpen(false)} />}
 
         {projectReadOnly && (
           <p className="notice" role="status">
