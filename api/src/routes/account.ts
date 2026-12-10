@@ -1,10 +1,21 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { RequestAccountDeletion } from '../account/requestAccountDeletion.js';
 import type { AuthedEnv, AuthedUser } from '../auth.js';
+import type { BillingDeps } from '../billing/BillingDeps.js';
+import { cancelSubscription } from '../billing/cancelSubscription.js';
 import { ApiError } from '../errors.js';
 import { editableProjectIds, type Guard } from '../limits/guard.js';
 
 const HOUR_MS = 60 * 60 * 1000;
+
+/** Throws, which stops the deletion, while a subscription that still charges cannot be canceled. */
+async function cancelLiveSubscription(sub: string, billing: BillingDeps): Promise<void> {
+  const record = await billing.db.getBilling(sub);
+  if (record === null || record.status === 'canceled') return;
+  const { apiKey } = await billing.secrets();
+  if (apiKey === null) throw new Error('Paddle API key is not configured');
+  await cancelSubscription(billing.settings, apiKey, record, billing.fetch);
+}
 
 const DELETION_FAILED =
   "Your account couldn't be deleted right now. Nothing was removed from your sign-in; try again in a few minutes.";
@@ -19,6 +30,7 @@ export function registerAccountRoutes(
   requireAuth: MiddlewareHandler,
   guard: Guard,
   requestDeletion: RequestAccountDeletion,
+  billing: BillingDeps,
 ): void {
   const { accountDb, projectDb } = guard.deps;
 
@@ -29,6 +41,7 @@ export function registerAccountRoutes(
     }
     let deleted = false;
     try {
+      await cancelLiveSubscription(user.sub, billing);
       const result = await requestDeletion(user.sub);
       deleted = result.deleted;
       if (!deleted) console.error(JSON.stringify({ msg: 'account not deleted', failed: result.failed }));

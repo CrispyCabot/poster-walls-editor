@@ -80,15 +80,16 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   });
 
   registerBrowseRoutes(app, requireAuth, optionalAuth, deps.browseDb ?? defaultBrowseDb);
-  registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion);
-  registerBillingRoutes(app, requireAuth, {
+  const billing: BillingDeps = {
     db: dynamoBillingDb,
     secrets: ssmPaddleSecrets(),
     settings: paddleSettings(),
     fetch,
     now: () => new Date(),
     ...deps.billing,
-  });
+  };
+  registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion, billing);
+  registerBillingRoutes(app, requireAuth, billing);
   registerProjectRoutes(app, requireAuth, projectDb, guard);
   registerWallRoutes(app, requireAuth, deps.wallDb ?? defaultWallDb, guard);
   registerImageRoutes(app, requireAuth, guard);

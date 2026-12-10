@@ -110,6 +110,8 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
 - **Local testing**: add the `VITE_PADDLE_*` values to `.env.local` and run
   `npm run dev` with a sandbox token. Webhooks still go to the deployed API, so
   the sandbox webhook secret must be deployed first.
-- **Not yet handled**: deleting an account does not cancel its Paddle
-  subscription. Do that, or block deletion while a subscription is live,
-  before the checkout is turned on for real customers.
+- **Account deletion**: `DELETE /account` first cancels a subscription that is
+  not already `canceled`, effective immediately, through Paddle's API
+  (`cancelSubscription`). If that fails, or no API key is configured, the
+  deletion stops with 503 `deletion_failed` so nobody is charged for a deleted
+  account.

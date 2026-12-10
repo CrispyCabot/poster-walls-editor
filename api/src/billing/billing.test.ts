@@ -79,8 +79,13 @@ const user: AuthedUser = { sub: 'user-1', username: 'user-1', groups: [] };
 
 function billingApp(options: { webhookSecret?: string | null; apiKey?: string | null; fetch?: typeof fetch } = {}) {
   const { db, rows } = memoryBillingDb();
+  const deletions: string[] = [];
   const app = createApp({
     verify: async () => user,
+    requestAccountDeletion: async (sub) => {
+      deletions.push(sub);
+      return { deleted: true, purged: [], failed: [] };
+    },
     billing: {
       db,
       secrets: async () => ({
@@ -100,7 +105,7 @@ function billingApp(options: { webhookSecret?: string | null; apiKey?: string | 
       body,
     });
   };
-  return { app, rows, deliver };
+  return { app, rows, deliver, deletions };
 }
 
 describe('verifyPaddleSignature', () => {
@@ -277,5 +282,55 @@ describe('POST /billing/portal', () => {
   it('needs a signed-in user', async () => {
     const { app } = billingApp();
     expect((await app.request('/billing/portal', { method: 'POST' })).status).toBe(401);
+  });
+});
+
+describe('DELETE /account with a subscription', () => {
+  const auth = { Authorization: 'Bearer t' };
+
+  function recordingFetch(status = 200) {
+    const calls: { url: string; body: unknown }[] = [];
+    const impl = (async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return Response.json({ data: {} }, { status });
+    }) as typeof fetch;
+    return { calls, impl };
+  }
+
+  it('cancels a live subscription at once, then deletes the account', async () => {
+    const paddle = recordingFetch();
+    const { app, deliver, deletions } = billingApp({ fetch: paddle.impl });
+    await deliver(subscriptionEvent());
+    const res = await app.request('/account', { method: 'DELETE', headers: auth });
+    expect(res.status).toBe(204);
+    expect(paddle.calls).toEqual([
+      { url: 'https://sandbox-api.paddle.com/subscriptions/sub_01/cancel', body: { effective_from: 'immediately' } },
+    ]);
+    expect(deletions).toEqual(['user-1']);
+  });
+
+  it('keeps the account when Paddle will not cancel', async () => {
+    const paddle = recordingFetch(500);
+    const { app, deliver, deletions } = billingApp({ fetch: paddle.impl });
+    await deliver(subscriptionEvent());
+    expect((await app.request('/account', { method: 'DELETE', headers: auth })).status).toBe(503);
+    expect(deletions).toEqual([]);
+  });
+
+  it('keeps the account while a live subscription cannot be reached without an API key', async () => {
+    const { app, deliver, deletions } = billingApp({ apiKey: null });
+    await deliver(subscriptionEvent());
+    expect((await app.request('/account', { method: 'DELETE', headers: auth })).status).toBe(503);
+    expect(deletions).toEqual([]);
+  });
+
+  it('skips Paddle when there is nothing left to cancel', async () => {
+    const paddle = recordingFetch();
+    const { app, deliver, deletions } = billingApp({ fetch: paddle.impl });
+    await deliver(subscriptionEvent({ status: 'canceled' }));
+    expect((await app.request('/account', { method: 'DELETE', headers: auth })).status).toBe(204);
+    expect((await billingApp({ fetch: paddle.impl }).app.request('/account', { method: 'DELETE', headers: auth })).status).toBe(204);
+    expect(paddle.calls).toEqual([]);
+    expect(deletions).toEqual(['user-1']);
   });
 });

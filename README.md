@@ -136,6 +136,7 @@ chrisbridewell-app-monetization.
 - `POST /billing/paddle/webhook` verifies Paddle's signature and stores the
   subscription on the user's `PROFILE` item; an active subscription is Pro.
 - `/checkout` is Paddle's default payment link.
+- Deleting an account cancels its subscription first, or stops if it can't.
 
 | Name | Kind | Used for |
 | --- | --- | --- |
