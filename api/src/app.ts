@@ -8,6 +8,9 @@ import {
   type TokenVerifier,
 } from './auth.js';
 import { type RequestAccountDeletion, requestAccountDeletion } from './account/requestAccountDeletion.js';
+import type { BillingDeps } from './billing/BillingDeps.js';
+import { dynamoBillingDb } from './billing/dynamoBillingDb.js';
+import { paddleSettings, ssmPaddleSecrets } from './billing/paddleConfig.js';
 import { errorHandler, notFound } from './errors.js';
 import type { ImageStore } from './images/ImageStore.js';
 import { s3ImageStore } from './images/s3Store.js';
@@ -18,6 +21,7 @@ import { type FetchLike, registerOAuthRoutes } from './mcp/oauth.js';
 import { registerMcpRoutes } from './mcp/routes.js';
 import { type ProjectDb, defaultProjectDb, registerProjectRoutes } from './routes/projects.js';
 import { registerAccountRoutes } from './routes/account.js';
+import { registerBillingRoutes } from './routes/billing.js';
 import { registerImageRoutes } from './routes/images.js';
 import { type BrowseDb, defaultBrowseDb, registerBrowseRoutes } from './routes/browse.js';
 import { type PosterDb, defaultPosterDb, registerPosterRoutes } from './routes/posters.js';
@@ -35,6 +39,7 @@ export interface AppDeps {
   imageStore?: ImageStore;
   oauthFetch?: FetchLike;
   requestAccountDeletion?: RequestAccountDeletion;
+  billing?: Partial<BillingDeps>;
 }
 
 // `AuthedEnv` types `c.get('user')` on routes behind `requireAuth`. `/health`
@@ -76,6 +81,14 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
 
   registerBrowseRoutes(app, requireAuth, optionalAuth, deps.browseDb ?? defaultBrowseDb);
   registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion);
+  registerBillingRoutes(app, requireAuth, {
+    db: dynamoBillingDb,
+    secrets: ssmPaddleSecrets(),
+    settings: paddleSettings(),
+    fetch,
+    now: () => new Date(),
+    ...deps.billing,
+  });
   registerProjectRoutes(app, requireAuth, projectDb, guard);
   registerWallRoutes(app, requireAuth, deps.wallDb ?? defaultWallDb, guard);
   registerImageRoutes(app, requireAuth, guard);

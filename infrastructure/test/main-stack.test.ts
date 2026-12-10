@@ -177,6 +177,32 @@ describe('auth', () => {
     });
   });
 
+  it('gives the Lambda the Paddle parameter names and read access to those two only', () => {
+    const t = synth();
+    t.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: {
+        Variables: Match.objectLike({
+          PADDLE_ENVIRONMENT: 'sandbox',
+          PADDLE_API_KEY_PARAMETER: '/poster-walls-editor/paddle/api-key',
+          PADDLE_WEBHOOK_SECRET_PARAMETER: '/poster-walls-editor/paddle/webhook-secret',
+        }),
+      },
+    });
+    t.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Action: 'ssm:GetParameters',
+            Resource: [
+              Match.objectLike({ 'Fn::Join': ['', Match.arrayWith([Match.stringLikeRegexp(':parameter/poster-walls-editor/paddle/api-key$')])] }),
+              Match.objectLike({ 'Fn::Join': ['', Match.arrayWith([Match.stringLikeRegexp(':parameter/poster-walls-editor/paddle/webhook-secret$')])] }),
+            ],
+          }),
+        ]),
+      },
+    });
+  });
+
   it('publishes the auth outputs the SPA build needs', () => {
     const outputs = synth().findOutputs('*');
     expect(Object.keys(outputs)).toEqual(

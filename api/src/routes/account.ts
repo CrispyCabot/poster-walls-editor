@@ -51,6 +51,7 @@ export function registerAccountRoutes(
     return c.json({
       plan: account.plan,
       limits: account.limits,
+      billing: account.billing ?? null,
       usage: { projects: projects.length, images: images.length, uploadsThisHour: uploads },
       readOnlyProjectIds: projects.filter((p) => !editable.has(p.id)).map((p) => p.id),
     });

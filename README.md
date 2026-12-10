@@ -124,6 +124,29 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
   `poster-walls-editor-alerts` SNS topic. Subscribe an email to it in the SNS
   console to receive them.
 
+## Billing (Paddle)
+
+Pro is sold through Paddle Billing at $4 a month or $36 a year. The checkout is
+off until the `PADDLE_CHECKOUT_ENABLED` repo variable is `true`; details are in
+CLAUDE.md and the account setup is in `docs/paddle-setup.md` in
+chrisbridewell-app-monetization.
+
+- `/account` opens the Paddle.js overlay checkout and, for subscribers, a
+  "Manage billing" link to Paddle's customer portal (`POST /billing/portal`).
+- `POST /billing/paddle/webhook` verifies Paddle's signature and stores the
+  subscription on the user's `PROFILE` item; an active subscription is Pro.
+- `/checkout` is Paddle's default payment link.
+
+| Name | Kind | Used for |
+| --- | --- | --- |
+| `PADDLE_CLIENT_TOKEN` | secret | Paddle.js in the SPA |
+| `PADDLE_API_KEY` | secret | customer portal sessions (stored in SSM by the deploy) |
+| `PADDLE_WEBHOOK_SECRET` | secret | webhook signatures (stored in SSM by the deploy) |
+| `PADDLE_ENVIRONMENT` | variable | `sandbox` (default) or `production` |
+| `PADDLE_PRO_PRODUCT_ID` | variable | the Pro product; other products are ignored |
+| `PADDLE_PRICE_MONTHLY`, `PADDLE_PRICE_YEARLY` | variable | checkout prices |
+| `PADDLE_CHECKOUT_ENABLED` | variable | `true` shows the checkout |
+
 ## Docs
 
 - [Design spec](docs/superpowers/specs/2026-07-26-poster-walls-editor-design.md) — architecture and the decisions behind it

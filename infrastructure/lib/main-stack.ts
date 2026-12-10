@@ -17,6 +17,9 @@ import { applyStandardTags } from './tags.js';
 export const DOMAIN_NAME = 'poster-editor.chrisbridewell.dev';
 export const API_DOMAIN_NAME = `api.${DOMAIN_NAME}`;
 export const ACCOUNT_DELETION_FUNCTION = 'account-deletion';
+/** SecureString parameters written by the deploy workflow from the PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET secrets. */
+export const PADDLE_API_KEY_PARAMETER = '/poster-walls-editor/paddle/api-key';
+export const PADDLE_WEBHOOK_SECRET_PARAMETER = '/poster-walls-editor/paddle/webhook-secret';
 
 export interface MainStackProps extends StackProps {
   /**
@@ -132,6 +135,19 @@ export class MainStack extends Stack {
             arnFormat: ArnFormat.COLON_RESOURCE_NAME,
           }),
         ],
+      }),
+    );
+
+    api.fn.addEnvironment('PADDLE_ENVIRONMENT', process.env.PADDLE_ENVIRONMENT === 'production' ? 'production' : 'sandbox');
+    api.fn.addEnvironment('PADDLE_PRO_PRODUCT_ID', process.env.PADDLE_PRO_PRODUCT_ID ?? '');
+    api.fn.addEnvironment('PADDLE_API_KEY_PARAMETER', PADDLE_API_KEY_PARAMETER);
+    api.fn.addEnvironment('PADDLE_WEBHOOK_SECRET_PARAMETER', PADDLE_WEBHOOK_SECRET_PARAMETER);
+    api.fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameters'],
+        resources: [PADDLE_API_KEY_PARAMETER, PADDLE_WEBHOOK_SECRET_PARAMETER].map((name) =>
+          this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: name.slice(1) }),
+        ),
       }),
     );
 

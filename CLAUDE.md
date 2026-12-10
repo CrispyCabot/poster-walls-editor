@@ -70,3 +70,46 @@ with the account. The unused `SHARE#<token>` key shape has no items.
 - Both call `app/src/api/deleteAccount.ts` with the session's access token and
   clear the React Query cache on success. `AccountDataSummary` lists what is
   deleted.
+
+## Billing (Paddle)
+
+Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
+`api/src/routes/billing.ts` and `app/src/billing/`.
+
+- **Entitlement**: `resolveAccount` gives Pro for a shared Cognito group
+  (`pro`, `admin`), a `billing` record whose status is `active`, `trialing` or
+  `past_due` (`grantsPro`), or `plan: "pro"` on `PROFILE`. The webhook only
+  writes `billing`, never `plan`, so groups and manual overrides survive a
+  cancellation.
+- **Webhook**: `POST /billing/paddle/webhook`, no bearer token. Checks
+  `Paddle-Signature` (HMAC-SHA256 of `ts:body`, any `h1` while a secret
+  rotates, at most 5 minutes old) and answers 401 on failure, 404 while no
+  secret is configured. Handles every `subscription.*` event from its full
+  subscription entity; other events get 200 `{ handled: false }`. The user
+  comes from `custom_data.userId`, which the checkout sets to the Cognito sub
+  and Paddle copies onto the subscription. Events for other products (not
+  `PADDLE_PRO_PRODUCT_ID`) are ignored, because one Paddle account can sell
+  several apps.
+- **Ordering**: `nextBilling` drops events older than the stored one for the
+  same subscription, and never lets another subscription's end demote a live
+  one. Writes are conditional on the record read (`dynamoBillingDb`); after
+  two lost races the webhook answers 409 and Paddle retries.
+- **Portal**: `POST /billing/portal` creates a customer portal session with
+  the API key and returns `urls.general.overview`; never stored.
+- **Secrets**: `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET` GitHub secrets are
+  written by `deploy.yml` to SSM SecureStrings `/poster-walls-editor/paddle/*`
+  (only when they differ), so they stay out of the CloudFormation template.
+  The Lambda reads them with `ssm:GetParameters` and caches them for 5 minutes
+  (`SECRETS_CACHE_MS`). `PADDLE_ENVIRONMENT` and `PADDLE_PRO_PRODUCT_ID` reach
+  the Lambda as environment variables at `cdk deploy`.
+- **SPA**: `paddleCheckoutConfig` returns null unless `VITE_PADDLE_CHECKOUT` is
+  `true` and the client token and both price IDs are set. `/account` shows the
+  checkout to Free users and "Manage billing" to anyone with a `billing`
+  record. `/checkout` is public and loads Paddle.js, which opens checkout by
+  itself for the `_ptxn` links in Paddle's emails.
+- **Local testing**: add the `VITE_PADDLE_*` values to `.env.local` and run
+  `npm run dev` with a sandbox token. Webhooks still go to the deployed API, so
+  the sandbox webhook secret must be deployed first.
+- **Not yet handled**: deleting an account does not cancel its Paddle
+  subscription. Do that, or block deletion while a subscription is live,
+  before the checkout is turned on for real customers.
