@@ -111,6 +111,9 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 - Images uploaded before limits existed (`i/<uuid>.<ext>`) are left as they
   are and don't count toward the image limit.
 - A wall takes at most 50 obstructions and 500 placements.
+- Projects open read-only. Edit keeps changes in the browser with undo
+  (Ctrl+Z or the Undo button) until Save changes, Cancel, or Move to new
+  project (`POST /projects/:id/copy`, which also copies the uploaded images).
 - The public `/pricing` and `/help` pages (`app/src/routes/Pricing.tsx`,
   `Help.tsx`) repeat these numbers as text, so change them together.
 
@@ -121,8 +124,9 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
   in `infrastructure/lib/constructs/api.ts`), so it never runs more than 10
   copies at once. The account kill switch sets it to 0 and restores it.
 - Request bodies over 256 KB get 413 `payload_too_large`
-  (`MAX_REQUEST_BODY_BYTES` in `api/src/requestBodyLimit.ts`). The largest real
-  body, a wall's 500 placements, is about 45 KB; images never pass through the API.
+  (`MAX_REQUEST_BODY_BYTES` in `api/src/requestBodyLimit.ts`). A wall's 500
+  placements are about 45 KB; a Move to new project copy of a large Pro
+  project is the biggest body and can pass the limit; images never pass through the API.
 - The table and its `GSI1` index are capped at 1,000 read and 500 write
   request units a second (`TABLE_MAX_READ_REQUEST_UNITS` and
   `TABLE_MAX_WRITE_REQUEST_UNITS` in `infrastructure/lib/constructs/data.ts`).

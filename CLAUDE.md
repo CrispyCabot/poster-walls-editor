@@ -48,6 +48,48 @@ Console links and which account owns each console are in the README's "Consoles 
   Snap button on touch screens (`@media (hover: none)`), which covers the
   Android app.
 
+## Viewing and edit mode
+
+- An owner's project opens read-only (`ProjectViewer` with `owner` actions:
+  Print and Edit; screen view `project_owner_view`). Press Edit to open the
+  editor (`ProjectEditor` in `app/src/routes/Project.tsx`). Visitors to a
+  public project get the same viewer without the owner actions.
+- Edit refetches the project view and its version, then works on a local
+  `ProjectDraft` (`app/src/editing/`). Nothing reaches the API until the owner
+  presses Save changes or Move to new project; Cancel drops the draft. The
+  page warns before closing with unsaved changes.
+- `useDraftHistory` keeps every state of the draft (200 at most) for undo.
+  The Undo button and Ctrl+Z / Cmd+Z (`useUndoShortcut`, ignored while typing
+  in a text field) step back one change. Changes passed with the same
+  `mergeKey` in a row, like dragging through the wall colour picker, undo as
+  one step. A poster drag is one change, made when the drag ends.
+- New walls and posters get `draft-<uuid>` ids. `saveDraft` replays the
+  difference between the saved state and the draft through the normal REST
+  routes, in this order: project name and visibility (with its version),
+  removed walls, added walls, changed walls, removed posters, added posters,
+  changed posters, each wall's placements, then removed posters whose image
+  another poster now uses. Walls go before adds so a Free project can swap its
+  one wall. Those late poster removals exist because removing a poster deletes
+  its uploaded image when no saved poster uses it.
+- Each step updates the returned `saved` state and swaps draft ids for real
+  ones, so after a failure the editor keeps both and the next Save does only
+  what is left.
+- Move to new project calls `POST /projects/:id/copy`
+  (`api/src/routes/copy.ts`) with the whole draft and a name. It checks the
+  project, wall, poster and image limits and the placement references, makes
+  the project, copies each uploaded image the draft uses to the new project
+  (images belong to one project), and adds the walls, posters and placements
+  under new ids. If anything fails it deletes what it made. The original
+  project is not changed. Image uploads during an edit are stored at once;
+  any that no saved poster uses are removed later by `releaseOrphans`.
+- The copy body is the largest request the app sends. A Pro project near its
+  limits with many obstructions can pass the 256 KB body limit and get 413.
+- The Android app runs the same web app, so the Undo button is the way to undo
+  on touch screens. The edit bar is sticky at the top of the sidebar.
+- The assistant connector writes straight to the API and has no edit mode.
+  Its changes show in the read-only view and are picked up when Edit is
+  pressed; Save overwrites the walls, posters and placements it touched.
+
 ## Pricing, help and legal links
 
 - `/pricing` and `/help` are public pages. Their first drafts are in

@@ -39,8 +39,8 @@ dev (`npm run dev:env`) and forks send nothing.
      browser history events**. The app logs its own page views, so leaving it
      on double-counts them and leaks real project URLs.
    - **Admin → Custom definitions → Create custom dimension** (event scope)
-     for `poster_shape`, `has_image`, `obstruction_kind`, `length_mode` and
-     `visibility`, so they show up in reports.
+     for `poster_shape`, `has_image`, `obstruction_kind`, `length_mode`,
+     `visibility` and `outcome`, so they show up in reports.
 
 ## Where to look
 
@@ -73,9 +73,16 @@ the site, and open GA → **Admin → DebugView**. Click around and each
 | `poster_image_set`           | An image is set on an existing poster          | none                                           |
 | `poster_placed`              | A poster is put on a wall (not every drag)     | none                                           |
 | `dimensions_printed`         | A printout PDF is downloaded                   | `length_mode`: `inches` / `feet-inches`; `color`: `yes` / `no`; `dimensions`: `yes` / `no` |
-| `project_visibility_changed` | A project is made public or private            | `visibility`: `public` / `private`             |
+| `project_visibility_changed` | A saved edit makes a project public or private | `visibility`: `public` / `private`             |
+| `project_edit_started`       | The owner presses Edit on their project        | none                                           |
+| `project_edit_finished`      | The owner leaves edit mode                     | `outcome`: `saved` / `cancelled` / `new_project` |
 
-Page names: `home`, `projects`, `project_editor` (your own project),
+`wall_added`, `poster_added`, `poster_image_set`, `poster_placed` and
+`obstruction_added` fire when the change is made in edit mode, so they also
+count changes that are later cancelled.
+
+Page names: `home`, `projects`, `project_owner_view` (your own project before
+pressing Edit), `project_editor` (your own project in edit mode),
 `project_viewer` (someone else's public project). Each is a page view whose
 title and path are that name.
 Firebase also logs its own automatic events, like `first_visit`,

@@ -28,6 +28,11 @@ export function Help() {
           <strong>Build your poster library</strong>: each poster's frame size, and an image or a color.
         </li>
         <li>
+          <strong>Edit</strong>: a project opens read-only. Press Edit to change it, then Save changes, Cancel to
+          throw the changes away, or Move to new project to save them as a new project and leave this one as it
+          was. Undo, or Ctrl+Z (Cmd+Z on Mac), takes back the last change.
+        </li>
+        <li>
           <strong>Arrange</strong>: drag posters onto the wall. Everything is to scale, so what fits on screen
           fits on the wall. Posters snap into line with each other, obstructions and the wall edges; hold Alt
           (Option on Mac) while dragging to place one freely, or turn off Snap above the wall on a touch screen.
