@@ -1,5 +1,6 @@
 import type { Obstruction, Placement, Poster, Wall } from '@pwe/shared';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, StandardFonts } from 'pdf-lib';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { buildDimensionsPdf, printoutFileName, wallDimensionRows, wrapText } from './dimensionsPdf.js';
 
@@ -107,6 +108,20 @@ const TINY_JPEG = new Uint8Array(
   ),
 );
 
+const hex = (text: string) => Buffer.from(text, 'latin1').toString('hex').toUpperCase();
+
+async function pageText(bytes: Uint8Array): Promise<string> {
+  const doc = await PDFDocument.load(bytes);
+  return doc.context
+    .enumerateIndirectObjects()
+    .flatMap(([, object]) =>
+      object instanceof PDFRawStream && object.dict.lookup(PDFName.of('Filter')) === PDFName.of('FlateDecode')
+        ? [inflateSync(object.contents).toString('latin1')]
+        : [],
+    )
+    .join('');
+}
+
 describe('buildDimensionsPdf without dimensions', () => {
   it('prints one page per wall, turned to match the wall', async () => {
     const walls = [
@@ -122,6 +137,20 @@ describe('buildDimensionsPdf without dimensions', () => {
     const [wide, tall] = doc.getPages().map((page) => page.getSize());
     expect(wide!.width).toBeGreaterThan(wide!.height);
     expect(tall!.height).toBeGreaterThan(tall!.width);
+  });
+
+  it('names posters that have no image, as the editor does', async () => {
+    const walls = [makeWall({ id: 'w1', name: 'Wide', widthIn: 140, heightIn: 96 })];
+    const placements = { w1: [{ posterId: 'p1', centerXIn: 30, centerYIn: 57 }] };
+    const timesNamed = async (poster: Poster, dimensions: boolean) => {
+      const bytes = await buildDimensionsPdf(walls, [poster], placements, 'inches', { dimensions, wallPictures: { w1: TINY_JPEG } });
+      return (await pageText(bytes)).split(hex('Blade Runner')).length - 1;
+    };
+    const blank = makePoster({ id: 'p1', name: 'Blade Runner' });
+    const pictured = { ...blank, imageKey: 'uploads/u/blade-runner.jpg' };
+    for (const dimensions of [true, false]) {
+      expect(await timesNamed(blank, dimensions)).toBe((await timesNamed(pictured, dimensions)) + 1);
+    }
   });
 
   it('needs a picture for every wall', async () => {

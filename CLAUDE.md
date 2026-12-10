@@ -21,7 +21,9 @@ Console links and which account owns each console are in the README's "Consoles 
   to fit, so nothing is truncated.
 - Black and white numbers the posters in the diagram and the table. Color
   (`options.wallPictures`) draws each wall from a JPEG of it with its artwork
-  and drops the numbers. The JPEG comes from `renderWallPicture` in
+  and drops the numbers. A poster with no image gets its name written in its
+  artwork area by the PDF (`drawBlankPosterNames`), as the editor shows it,
+  because the renderer has no fonts. The JPEG comes from `renderWallPicture` in
   `api/src/mcp/snapshot.ts` (the snapshot renderer, cropped to the wall);
   the app fetches it from `GET /projects/:id/walls/:wallId/picture`, which
   follows the same access rules as `/projects/:id/view`.

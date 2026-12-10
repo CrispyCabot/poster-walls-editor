@@ -250,6 +250,39 @@ function drawNumberedDiagram(
   });
 }
 
+/** Names posters that have no image inside their artwork area, as the editor does. */
+function drawBlankPosterNames(
+  page: PDFPage,
+  font: PDFFont,
+  toPage: (x: number, y: number) => { x: number; y: number },
+  scale: number,
+  postersById: Map<string, Poster>,
+  placements: Placement[],
+): void {
+  for (const placement of placements) {
+    const poster = postersById.get(placement.posterId);
+    if (poster === undefined || poster.imageKey !== undefined) continue;
+    const artWidth = poster.widthIn * scale;
+    const artHeight = poster.heightIn * scale;
+    const size = Math.max(4, Math.min(12, artWidth / 8));
+    const lineHeight = size * 1.15;
+    const textWidth = artWidth * (poster.shape === 'rect' ? 0.9 : 0.65);
+    const maxLines = Math.max(1, Math.floor((artHeight * (poster.shape === 'rect' ? 0.9 : 0.65)) / lineHeight));
+    const lines = wrapText(font, poster.name, size, textWidth).slice(0, maxLines);
+    const center = toPage(placement.centerXIn, placement.centerYIn);
+    const firstBaseline = center.y + ((lines.length - 1) * lineHeight) / 2 - size / 2.8;
+    lines.forEach((line, n) => {
+      page.drawText(line, {
+        x: center.x - font.widthOfTextAtSize(line, size) / 2,
+        y: firstBaseline - n * lineHeight,
+        size,
+        font,
+        color: BLACK,
+      });
+    });
+  }
+}
+
 /** Draws one wall's page(s): a to-scale diagram, a poster distance table, and
  * a short obstruction reference list. Returns nothing — mutates the document. */
 function drawWallPages(
@@ -311,6 +344,7 @@ function drawWallPages(
   });
 
   if (picture === undefined) drawNumberedDiagram(page, boldFont, toPage, fit.scale, obstructionItems, posterItems);
+  else drawBlankPosterNames(page, font, toPage, fit.scale, postersById, placements);
 
   y = diagramBox.y - 24;
 
@@ -377,7 +411,14 @@ export function wallDimensionRows(
 }
 
 /** One page per wall with only its picture, as large as the page allows. */
-function drawPicturePage(doc: PDFDocument, wall: Wall, picture: PDFImage): void {
+function drawPicturePage(
+  doc: PDFDocument,
+  font: PDFFont,
+  wall: Wall,
+  picture: PDFImage,
+  postersById: Map<string, Poster>,
+  placements: Placement[],
+): void {
   const landscape = wall.widthIn > wall.heightIn;
   const pageSize = landscape ? { width: PAGE.height, height: PAGE.width } : { ...PAGE };
   const page = doc.addPage([pageSize.width, pageSize.height]);
@@ -396,13 +437,16 @@ function drawPicturePage(doc: PDFDocument, wall: Wall, picture: PDFImage): void 
     width: wall.widthIn * fit.scale,
     height: wall.heightIn * fit.scale,
   });
+  const toPage = (x: number, y: number) => ({ x: fit.originX + x * fit.scale, y: fit.originY + y * fit.scale });
+  drawBlankPosterNames(page, font, toPage, fit.scale, postersById, placements);
 }
 
 /**
  * Builds a single PDF with one page (or more, if a wall's poster list runs
  * long) per wall: a to-scale diagram plus a table of each poster's height off
  * the floor and its distance to the nearest thing on its left, right, top, and bottom.
- * A wall with a picture in `options.wallPictures` is drawn in color from it, without numbers.
+ * A wall with a picture in `options.wallPictures` is drawn in color from it, without numbers;
+ * posters with no image show their name, as in the editor.
  * With `options.dimensions` false, each wall gets only its picture, filling the page.
  */
 export async function buildDimensionsPdf(
@@ -426,7 +470,7 @@ export async function buildDimensionsPdf(
       drawWallPages(doc, font, boldFont, wall, postersById, placementsByWall[wall.id] ?? [], format, picture);
     } else {
       if (picture === undefined) throw new Error(`A picture of ${wall.name} is needed to print it without dimensions.`);
-      drawPicturePage(doc, wall, picture);
+      drawPicturePage(doc, font, wall, picture, postersById, placementsByWall[wall.id] ?? []);
     }
   }
 
