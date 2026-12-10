@@ -4,6 +4,9 @@ import { useScreenView } from '../analytics.js';
 import { deleteAccount } from '../api/deleteAccount.js';
 import { PLAN_NAMES, countOf } from '../api/planLabels.js';
 import { useAccount } from '../api/queries.js';
+import { ManageBilling } from '../billing/ManageBilling.js';
+import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
+import { ProCheckout } from '../billing/ProCheckout.js';
 import { AccountDataSummary } from '../components/AccountDataSummary.js';
 
 export function Account() {
@@ -11,6 +14,7 @@ export function Account() {
   const queryClient = useQueryClient();
   useScreenView('account');
   const summary = account.data;
+  const checkout = paddleCheckoutConfig();
 
   return (
     <div className="page">
@@ -27,6 +31,10 @@ export function Account() {
             {PLAN_NAMES[summary.plan]} plan · {countOf(summary.usage.projects, summary.limits.projects, 'projects')} ·{' '}
             {countOf(summary.usage.images, summary.limits.images, 'images')}
           </p>
+        )}
+        {summary?.billing != null && <ManageBilling billing={summary.billing} />}
+        {summary !== undefined && summary.plan === 'free' && checkout !== null && (
+          <ProCheckout config={checkout} />
         )}
       </section>
 
