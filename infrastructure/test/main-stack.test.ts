@@ -158,14 +158,17 @@ describe('auth', () => {
     t.resourceCountIs('AWS::Cognito::UserPoolDomain', 0);
   });
 
-  it('adds only the Claude connector client, redirecting solely to Claude', () => {
+  it('adds one MCP connector client that redirects only to the API callback', () => {
     const t = synth();
     t.resourceCountIs('AWS::Cognito::UserPoolClient', 1);
     t.hasResourceProperties('AWS::Cognito::UserPoolClient', {
       GenerateSecret: false,
       AllowedOAuthFlows: ['code'],
-      CallbackURLs: ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
     });
+    const [client] = Object.values(t.findResources('AWS::Cognito::UserPoolClient'));
+    const callbacks = client?.Properties.CallbackURLs as unknown[];
+    expect(callbacks).toHaveLength(1);
+    expect(JSON.stringify(callbacks)).toContain('/oauth/callback');
   });
 
   it('wires the pool id into the Lambda from SSM, not from a locally-created resource', () => {
