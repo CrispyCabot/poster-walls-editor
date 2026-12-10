@@ -590,6 +590,21 @@ button:disabled {
   border: var(--border-width) solid var(--border);
 }
 
+.printchoices {
+  display: grid;
+  gap: 10px;
+}
+
+.printchoices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.printchoices input {
+  margin-top: 3px;
+}
+
 .dialog__actions {
   display: flex;
   gap: 8px;
