@@ -1,6 +1,7 @@
 import type { InchRounding } from '@pwe/layout-engine';
 import { useEffect, useRef, useState } from 'react';
 import type { PrintDialogProps } from './PrintDialogProps.js';
+import { Toggle } from './Toggle.js';
 
 const ROUNDING_CHOICES: { value: InchRounding; label: string }[] = [
   { value: 16, label: '1/16 inch' },
@@ -46,29 +47,50 @@ export function PrintDialog({ onPrint, onClose }: PrintDialogProps) {
       <form onSubmit={(e) => void handleSubmit(e)}>
         <h3 id="print-title">Print</h3>
 
-        <div className="printchoices">
-          <label>
-            <input type="checkbox" checked={color} onChange={(e) => setColor(e.target.checked)} />
-            Color: show the posters' pictures
-          </label>
-          <label>
-            <input type="checkbox" checked={dimensions} onChange={(e) => setDimensions(e.target.checked)} />
-            Dimensions: each poster's height from the floor and gaps on every side
-          </label>
-          {dimensions && (
-            <label className="printchoices__select">
-              Round to the nearest
-              <select value={rounding} onChange={(e) => setRounding(Number(e.target.value) as InchRounding)}>
-                {ROUNDING_CHOICES.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+        <div className="printoptions">
+          <div className="printoption">
+            <div className="printoption__text">
+              <label htmlFor="print-color">Color</label>
+              <span id="print-color-hint" className="muted">
+                Show the posters' pictures
+              </span>
+            </div>
+            <Toggle id="print-color" checked={color} onChange={setColor} describedBy="print-color-hint" />
+          </div>
+          <div className="printoption">
+            <div className="printoption__text">
+              <label htmlFor="print-dimensions">Dimensions</label>
+              <span id="print-dimensions-hint" className="muted">
+                Height from the floor and the gap on every side
+              </span>
+            </div>
+            <Toggle
+              id="print-dimensions"
+              checked={dimensions}
+              onChange={setDimensions}
+              describedBy="print-dimensions-hint"
+            />
+          </div>
+          <div className="printoption">
+            <div className="printoption__text">
+              <label htmlFor="print-rounding">Round to the nearest</label>
+              <span className="muted">{dimensions ? 'Lengths print as fractions' : 'Only used with dimensions'}</span>
+            </div>
+            <select
+              id="print-rounding"
+              value={rounding}
+              disabled={!dimensions}
+              onChange={(e) => setRounding(Number(e.target.value) as InchRounding)}
+            >
+              {ROUNDING_CHOICES.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        <p className="muted">
+        <p className="muted printoptions__summary">
           {!color && !dimensions
             ? 'Choose at least one.'
             : !dimensions
