@@ -106,6 +106,8 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 - Images uploaded before limits existed (`i/<uuid>.<ext>`) are left as they
   are and don't count toward the image limit.
 - A wall takes at most 50 obstructions and 500 placements.
+- The public `/pricing` and `/help` pages (`app/src/routes/Pricing.tsx`,
+  `Help.tsx`) repeat these numbers as text, so change them together.
 
 ## Cost and abuse guards
 

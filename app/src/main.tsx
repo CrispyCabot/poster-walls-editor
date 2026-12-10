@@ -9,9 +9,12 @@ import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
 import { RequireAuth } from './components/RequireAuth.js';
+import { SiteFooter } from './components/SiteFooter.js';
 import { Account } from './routes/Account.js';
 import { DeleteAccount } from './routes/DeleteAccount.js';
+import { Help } from './routes/Help.js';
 import { Home } from './routes/Home.js';
+import { Pricing } from './routes/Pricing.js';
 import { Project } from './routes/Project.js';
 import { Projects } from './routes/Projects.js';
 import { SignInPage } from './routes/SignInPage.js';
@@ -44,6 +47,8 @@ createRoot(root).render(
             <Route path="/" element={<Home />} />
             <Route path="/sign-in" element={<SignInPage />} />
             <Route path="/delete-account" element={<DeleteAccount />} />
+            <Route path="/pricing" element={<Pricing />} />
+            <Route path="/help" element={<Help />} />
             <Route
               path="/account"
               element={
@@ -64,6 +69,7 @@ createRoot(root).render(
                 page reads isOwner from the API and offers editing only then. */}
             <Route path="/projects/:id" element={<Project />} />
           </Routes>
+          <SiteFooter />
         </QueryClientProvider>
       </AuthProvider>
     </BrowserRouter>
