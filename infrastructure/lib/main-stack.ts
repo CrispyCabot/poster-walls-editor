@@ -94,7 +94,7 @@ export class MainStack extends Stack {
       oAuth: {
         flows: { authorizationCodeGrant: true },
         scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
-        callbackUrls: ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
+        callbackUrls: [`${apiUrl}/oauth/callback`],
       },
       preventUserExistenceErrors: true,
       refreshTokenValidity: Duration.days(90),

@@ -1,6 +1,6 @@
 # Poster Walls Editor
 
-See README.md for layout, commands, plans and the Claude connector.
+See README.md for layout, commands, plans and the AI assistant connector.
 
 ## Google Play and the privacy policy
 
@@ -35,7 +35,7 @@ Every app on the shared Cognito pool deletes accounts the same way (see
   (`ACCOUNT_DELETION_FUNCTION`) with `{ sub, requestedBy: "poster-walls-editor" }`
   through `api/src/account/requestAccountDeletion.ts`. `{ deleted: true }` gives
   204; anything else, including an invoke error, gives 503 `deletion_failed`.
-  Tokens issued to the Claude connector client (`MCP_CLIENT_ID`) get 403, and
+  Tokens issued to the MCP connector client (`MCP_CLIENT_ID`) get 403, and
   there is no MCP tool for it.
 - **Purge Lambda**: `poster-walls-editor-account-purge`
   (`infrastructure/lib/constructs/account-purge.ts`, handler

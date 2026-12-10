@@ -66,13 +66,16 @@ against the resulting stack outputs, and publishes it.
 
 To work with the infrastructure directly, see [infrastructure/README.md](infrastructure/README.md).
 
-## Claude connector
+## AI assistant connector
 
 The API also serves an [MCP](https://modelcontextprotocol.io) server at
-`https://api.poster-editor.chrisbridewell.dev/mcp`, so Claude can read and edit
-your projects, walls and posters. In Claude go to **Settings → Connectors → Add
-custom connector**, paste that URL, and sign in with your Poster Walls Editor
-account when asked. Leave the OAuth client fields blank: Claude registers itself.
+`https://api.poster-editor.chrisbridewell.dev/mcp`, so AI assistants can read
+and edit your projects, walls and posters. The Help and Account pages show a
+panel (`components/AiAssistantPanel.tsx`) with setup steps for Claude, Claude
+Duet, ChatGPT, Grok, Grok Bot, Gemini, Claude Code, Gemini CLI, Grok Build and
+VS Code. The panel, its steps and the sign-in redirect allow-list come from
+`@chrisbridewell/agent-connect` in CrispyCabot/chrisbridewell-infrastructure,
+installed from an `agent-connect-v<version>` release in `app` and `api`.
 
 Tools: `list_projects`, `get_project`, `create_project`, `update_project`,
 `get_wall_snapshot`, `add_wall`, `update_wall`, `delete_wall`, `add_poster`, `update_poster`,
@@ -84,8 +87,9 @@ uploaded in the app.
 Sign-in is OAuth through the shared Cognito pool, via a thin facade in
 `api/src/mcp/oauth.ts` (Cognito has no dynamic client registration). The
 connector has its own public, PKCE-only client, `ClaudeConnectorClient` in
-`infrastructure/lib/main-stack.ts`, which only redirects to Claude's callback
-URLs. Nothing about it is secret.
+`infrastructure/lib/main-stack.ts`, which only redirects to the API's own
+`/oauth/callback`. That route forwards the result to the assistant's redirect
+URI, which must be on the package's allow-list. Nothing about it is secret.
 
 ## Plans and limits
 

@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@chrisbridewell/agent-connect": "https://github.com/CrispyCabot/chrisbridewell-infrastructure/releases/download/agent-connect-v0.1.0/chrisbridewell-agent-connect-0.1.0.tgz",
     "@chrisbridewell/auth": "https://github.com/CrispyCabot/chrisbridewell-infrastructure/releases/download/auth-v0.2.0/chrisbridewell-auth-0.2.0.tgz",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/oswald": "^5.3.0",

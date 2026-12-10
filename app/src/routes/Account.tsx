@@ -5,6 +5,7 @@ import { deleteAccount } from '../api/deleteAccount.js';
 import { PLAN_NAMES, countOf } from '../api/planLabels.js';
 import { useAccount } from '../api/queries.js';
 import { AccountDataSummary } from '../components/AccountDataSummary.js';
+import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
 
 export function Account() {
   const account = useAccount();
@@ -29,6 +30,8 @@ export function Account() {
           </p>
         )}
       </section>
+
+      <AiAssistantPanel />
 
       <section className="dangerzone" aria-labelledby="danger-zone-title">
         <h2 id="danger-zone-title">Danger zone</h2>

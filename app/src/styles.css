@@ -1029,7 +1029,8 @@ button:disabled {
   gap: 10px;
 }
 
-.cba-root {
+.cba-root,
+.agc-root {
   --cba-accent: var(--accent);
   --cba-accent-ink: var(--accent-ink);
   --cba-bg: var(--bg);
@@ -1052,6 +1053,16 @@ button:disabled {
 }
 
 /* --- account ---------------------------------------------------------------- */
+
+.agent-connect {
+  margin: 24px 0;
+}
+
+.agent-connect .agc-heading {
+  font-family: var(--font-display);
+  text-transform: var(--display-transform);
+  letter-spacing: var(--display-tracking);
+}
 
 .dangerzone {
   margin-top: 40px;
