@@ -1,8 +1,9 @@
 import {
+  type InchRounding,
   type LabeledRect,
   type LengthMode,
   computeNeighborDistances,
-  formatLength,
+  formatFractionLength,
   outerSize,
   rectFromCenter,
 } from '@pwe/layout-engine';
@@ -36,6 +37,13 @@ const CELL_SIZE = 8;
 const CELL_LINE_HEIGHT = 10;
 const CELL_PADDING = 6;
 const COLUMN_GAP = 6;
+
+type Format = (inches: number) => string;
+
+const formatter =
+  (lengthMode: LengthMode, rounding: InchRounding): Format =>
+  (inches) =>
+    formatFractionLength(inches, lengthMode, rounding);
 
 function obstructionLabel(o: Obstruction): string {
   return o.label.trim() === '' ? o.kind : o.label;
@@ -152,7 +160,7 @@ function measureWall(
   wall: Wall,
   postersById: Map<string, Poster>,
   placements: Placement[],
-  lengthMode: LengthMode,
+  format: Format,
   numbered = true,
 ) {
   const obstructionItems: LabeledRect[] = wall.obstructions.map((o) => ({
@@ -186,11 +194,11 @@ function measureWall(
   const rows: PosterRow[] = posterEntries.map((entry, i) => {
     const d = distanceById.get(posterItems[i]!.id)!;
     const edge = (e: { distanceIn: number; refLabel: string | null }) =>
-      `${formatLength(e.distanceIn, lengthMode)} ${e.refLabel === null ? '(wall edge)' : `(${e.refLabel})`}`;
+      `${format(e.distanceIn)} ${e.refLabel === null ? '(wall edge)' : `(${e.refLabel})`}`;
     return {
       name: numbered ? `#${i + 1} ${entry.poster.name}` : entry.poster.name,
-      sizeLabel: `${formatLength(entry.poster.widthIn, lengthMode)}×${formatLength(entry.poster.heightIn, lengthMode)}`,
-      fromFloor: formatLength(entry.rect.y, lengthMode),
+      sizeLabel: `${format(entry.poster.widthIn)} × ${format(entry.poster.heightIn)}`,
+      fromFloor: format(entry.rect.y),
       left: edge(d.left),
       right: edge(d.right),
       top: edge(d.top),
@@ -251,7 +259,7 @@ function drawWallPages(
   wall: Wall,
   postersById: Map<string, Poster>,
   placements: Placement[],
-  lengthMode: LengthMode,
+  format: Format,
   picture: PDFImage | undefined,
 ): void {
   const landscape = wall.widthIn > wall.heightIn;
@@ -264,7 +272,7 @@ function drawWallPages(
   page.drawText(wall.name, { x: MARGIN, y, size: 16, font: boldFont, color: BLACK });
   y -= 18;
   page.drawText(
-    `${formatLength(wall.widthIn, lengthMode)} wide × ${formatLength(wall.heightIn, lengthMode)} tall`,
+    `${format(wall.widthIn)} wide × ${format(wall.heightIn)} tall`,
     { x: MARGIN, y, size: 10, font, color: GRAY },
   );
   y -= 24;
@@ -282,7 +290,7 @@ function drawWallPages(
     wall,
     postersById,
     placements,
-    lengthMode,
+    format,
     picture === undefined,
   );
   if (picture !== undefined) {
@@ -348,7 +356,7 @@ function drawWallPages(
     for (const o of wall.obstructions) {
       ctx = ensureRoom(ctx, () => undefined);
       ctx.page.drawText(
-        `${obstructionLabel(o)} — ${formatLength(o.widthIn, lengthMode)}×${formatLength(o.heightIn, lengthMode)}, ${formatLength(o.xIn, lengthMode)} from the left, ${formatLength(o.yIn, lengthMode)} up from the floor`,
+        `${obstructionLabel(o)} — ${format(o.widthIn)} × ${format(o.heightIn)}, ${format(o.xIn)} from the left, ${format(o.yIn)} up from the floor`,
         { x: MARGIN, y: ctx.y, size: 9, font, color: GRAY },
       );
       ctx.y -= ROW_HEIGHT;
@@ -363,8 +371,9 @@ export function wallDimensionRows(
   placements: Placement[],
   lengthMode: LengthMode,
   numbered = true,
+  rounding: InchRounding = 16,
 ): PosterRow[] {
-  return measureWall(wall, new Map(posters.map((p) => [p.id, p])), placements, lengthMode, numbered).rows;
+  return measureWall(wall, new Map(posters.map((p) => [p.id, p])), placements, formatter(lengthMode, rounding), numbered).rows;
 }
 
 /** One page per wall with only its picture, as large as the page allows. */
@@ -404,6 +413,7 @@ export async function buildDimensionsPdf(
   options: DimensionsPdfOptions = {},
 ): Promise<Uint8Array> {
   const withDimensions = options.dimensions ?? true;
+  const format = formatter(lengthMode, options.rounding ?? 16);
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -413,7 +423,7 @@ export async function buildDimensionsPdf(
     const jpeg = options.wallPictures?.[wall.id];
     const picture = jpeg === undefined ? undefined : await doc.embedJpg(jpeg);
     if (withDimensions) {
-      drawWallPages(doc, font, boldFont, wall, postersById, placementsByWall[wall.id] ?? [], lengthMode, picture);
+      drawWallPages(doc, font, boldFont, wall, postersById, placementsByWall[wall.id] ?? [], format, picture);
     } else {
       if (picture === undefined) throw new Error(`A picture of ${wall.name} is needed to print it without dimensions.`);
       drawPicturePage(doc, wall, picture);
@@ -424,7 +434,10 @@ export async function buildDimensionsPdf(
 }
 
 /** Sanitized for use as a filename across OSes. */
-export function printoutFileName(projectName: string, choices: PrintChoices = { color: false, dimensions: true }): string {
+export function printoutFileName(
+  projectName: string,
+  choices: Pick<PrintChoices, 'color' | 'dimensions'> = { color: false, dimensions: true },
+): string {
   const slug = projectName
     .trim()
     .replace(/[^a-z0-9]+/gi, '-')

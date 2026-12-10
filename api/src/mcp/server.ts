@@ -190,12 +190,20 @@ async function printout(
   const bytes = await buildDimensionsPdf(view.walls, view.posters, view.placementsByWall, lengthMode, {
     wallPictures,
     dimensions: choices.dimensions,
+    rounding: choices.rounding,
   });
   const fileName = printoutFileName(view.project.name, choices);
   const walls = choices.dimensions
     ? view.walls.map((wall) => ({
         wall: wall.name,
-        posters: wallDimensionRows(wall, view.posters, view.placementsByWall[wall.id] ?? [], lengthMode, !choices.color),
+        posters: wallDimensionRows(
+          wall,
+          view.posters,
+          view.placementsByWall[wall.id] ?? [],
+          lengthMode,
+          !choices.color,
+          choices.rounding,
+        ),
       }))
     : undefined;
   return {
@@ -212,6 +220,8 @@ async function printout(
     ],
   };
 }
+
+const ROUNDING = { '1/16': 16, '1/8': 8, '1/4': 4, '1/2': 2, '1': 1 } as const;
 
 export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async () => null): McpServer {
   const server = new McpServer(
@@ -504,11 +514,15 @@ export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async
           .boolean()
           .default(true)
           .describe('Include the measurements table. Set false, with color true, to print only the wall pictures.'),
+        rounding: z
+          .enum(['1/16', '1/8', '1/4', '1/2', '1'])
+          .default('1/16')
+          .describe('Round every length to the nearest fraction of an inch; lengths are written as fractions.'),
       },
       annotations: { readOnlyHint: true },
     },
-    ({ projectId, lengthMode, color, dimensions }) =>
-      printout(api, fetchImage, projectId, lengthMode, { color, dimensions }).catch(fail),
+    ({ projectId, lengthMode, color, dimensions, rounding }) =>
+      printout(api, fetchImage, projectId, lengthMode, { color, dimensions, rounding: ROUNDING[rounding] }).catch(fail),
   );
 
   server.registerTool(

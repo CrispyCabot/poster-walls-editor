@@ -192,6 +192,8 @@ describe('tools', () => {
       fileName: 'living-room-dimensions.pdf',
       walls: [{ wall: 'Hallway', posters: [{ name: '#1 Mountains', fromFloor: '44"' }] }],
     });
+    const rounded = await callTool(app, 'get_dimensions_printout', { projectId: PID, rounding: '1/2' });
+    expect(JSON.parse(rounded.content[0]!.text!).walls[0].posters[0].sizeLabel).toMatch(/^\d+(?: 1\/2)?" × \d+(?: 1\/2)?"$/);
     expect(content[1]!.resource).toMatchObject({ mimeType: 'application/pdf' });
     expect(Buffer.from(content[1]!.resource!.blob!, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
   });

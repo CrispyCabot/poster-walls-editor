@@ -605,6 +605,10 @@ button:disabled {
   margin-top: 3px;
 }
 
+.printchoices__select {
+  align-items: center;
+}
+
 .dialog__actions {
   display: flex;
   gap: 8px;

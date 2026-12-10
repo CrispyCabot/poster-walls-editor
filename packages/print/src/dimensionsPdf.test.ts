@@ -139,6 +139,18 @@ describe('wallDimensionRows', () => {
   });
 });
 
+describe('wallDimensionRows rounding', () => {
+  it('writes lengths as fractions rounded to the chosen step', () => {
+    const wall = makeWall({ id: 'w1', name: 'North wall' });
+    const poster = makePoster({ id: 'p1', name: 'Blade Runner', widthIn: 12.4, heightIn: 18.55 });
+    const placements = [{ posterId: 'p1', centerXIn: 48, centerYIn: 57.13 }];
+    const sixteenths = wallDimensionRows(wall, [poster], placements, 'inches');
+    expect(sixteenths[0]).toMatchObject({ sizeLabel: '12 3/8" × 18 9/16"' });
+    const quarters = wallDimensionRows(wall, [poster], placements, 'inches', true, 4);
+    expect(quarters[0]).toMatchObject({ sizeLabel: '12 1/2" × 18 1/2"' });
+  });
+});
+
 describe('wrapText', () => {
   it('keeps every word, wrapping long cells onto more lines instead of cutting them', async () => {
     const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
