@@ -19,7 +19,9 @@ import {
   useUpdateWall,
   useUploadImage,
 } from '../api/queries.js';
+import { fetchWallPicture } from '../api/fetchWallPicture.js';
 import { PLAN_NAMES, countOf, megabytes } from '../api/planLabels.js';
+import { useAuth } from '../auth/AuthProvider.js';
 import { EditableName } from '../components/EditableName.js';
 import { ObstructionForm } from '../components/ObstructionForm.js';
 import { ObstructionRow } from '../components/ObstructionRow.js';
@@ -98,6 +100,7 @@ function ProjectEditor({ id }: { id: string }) {
   const deletePoster = useDeletePoster(id);
   const updatePoster = useUpdatePoster(id);
   const updateProject = useUpdateProject(id);
+  const { accessToken } = useAuth();
   const uploadImage = useUploadImage(id);
   const access = useProjectAccess(id);
   const placements = usePlacements(id, active?.id);
@@ -110,24 +113,34 @@ function ProjectEditor({ id }: { id: string }) {
   const [printing, setPrinting] = useState(false);
   const [printError, setPrintError] = useState<string | null>(null);
 
-  async function handlePrintDimensions() {
+  async function handlePrintDimensions(color: boolean) {
     if (data === undefined) return;
     setPrintError(null);
     setPrinting(true);
     try {
+      if (color && accessToken === null) throw new Error('Sign in again to print in color.');
+      const wallPictures: Record<string, Uint8Array> = {};
+      if (color) {
+        const pictures = await Promise.all(walls.map((w) => fetchWallPicture(id, w.id, accessToken!)));
+        walls.forEach((w, i) => {
+          wallPictures[w.id] = pictures[i]!;
+        });
+      }
       // Loaded on demand: pdf-lib is a sizeable dependency that most visits to
       // this page never need.
-      const { buildDimensionsPdf, dimensionsFileName, downloadPdf } = await import(
-        '../print/dimensionsPdf.js'
-      );
+      const [{ buildDimensionsPdf, dimensionsFileName }, { downloadPdf }] = await Promise.all([
+        import('@pwe/print'),
+        import('../print/downloadPdf.js'),
+      ]);
       const bytes = await buildDimensionsPdf(
         walls,
         posterList,
         view.data?.placementsByWall ?? {},
         lengthMode,
+        { wallPictures },
       );
-      downloadPdf(bytes, dimensionsFileName(data.project.name));
-      logEvent('dimensions_printed', { length_mode: lengthMode });
+      downloadPdf(bytes, dimensionsFileName(data.project.name, color));
+      logEvent('dimensions_printed', { length_mode: lengthMode, color: color ? 'yes' : 'no' });
     } catch (err) {
       setPrintError(`Could not generate the PDF. ${(err as Error).message}`);
     } finally {
@@ -221,15 +234,24 @@ function ProjectEditor({ id }: { id: string }) {
           />
         )}
 
-        <button
-          type="button"
-          className="btn--small"
-          style={{ marginTop: 12 }}
-          disabled={printing || walls.length === 0}
-          onClick={() => void handlePrintDimensions()}
-        >
-          {printing ? 'Preparing PDF…' : 'Print dimensions'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn--small"
+            disabled={printing || walls.length === 0}
+            onClick={() => void handlePrintDimensions(false)}
+          >
+            {printing ? 'Preparing PDF…' : 'Print dimensions'}
+          </button>
+          <button
+            type="button"
+            className="btn--small"
+            disabled={printing || walls.length === 0}
+            onClick={() => void handlePrintDimensions(true)}
+          >
+            Print in color
+          </button>
+        </div>
         {printError !== null && (
           <p className="notice notice--alert" role="alert">{printError}</p>
         )}

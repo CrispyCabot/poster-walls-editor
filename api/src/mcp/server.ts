@@ -1,10 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { buildDimensionsPdf, dimensionsFileName, wallDimensionRows } from '@pwe/print';
 import type { Obstruction, Placement, Poster, Project, Wall } from '@pwe/shared';
 import { z } from 'zod';
 import type { ProjectView } from '../db/previews.js';
 import type { ProjectSummary } from '../db/projects.js';
-import { type ImageFetcher, layoutWall, loadArtwork, renderPng, wallSvg } from './snapshot.js';
+import { type ImageFetcher, layoutWall, loadArtwork, renderPng, renderWallPicture, wallSvg } from './snapshot.js';
 
 export type ApiCaller = (path: string, init?: { method?: string; body?: unknown }) => Promise<Response>;
 
@@ -166,6 +167,42 @@ async function snapshot(api: ApiCaller, fetchImage: ImageFetcher, projectId: str
   }
   if (skipped.length > 0) content.push({ type: 'text', text: `Not drawn this time, to keep the response quick and small: ${skipped.join(', ')}. Ask for each by wallId.` });
   return { content };
+}
+
+async function printout(
+  api: ApiCaller,
+  fetchImage: ImageFetcher,
+  projectId: string,
+  lengthMode: 'inches' | 'feet-inches',
+  color: boolean,
+): Promise<CallToolResult> {
+  const view = await getView(api, projectId);
+  if (view.walls.length === 0) return ok({ message: 'This project has no walls yet.' });
+  const wallPictures: Record<string, Uint8Array> = {};
+  if (color) {
+    for (const wall of view.walls) {
+      wallPictures[wall.id] = await renderWallPicture(wall, view.posters, view.placementsByWall[wall.id] ?? [], fetchImage);
+    }
+  }
+  const bytes = await buildDimensionsPdf(view.walls, view.posters, view.placementsByWall, lengthMode, { wallPictures });
+  const fileName = dimensionsFileName(view.project.name, color);
+  const walls = view.walls.map((wall) => ({
+    wall: wall.name,
+    posters: wallDimensionRows(wall, view.posters, view.placementsByWall[wall.id] ?? [], lengthMode, !color),
+  }));
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify({ fileName, walls }, null, 2) },
+      {
+        type: 'resource',
+        resource: {
+          uri: `poster-walls-editor://projects/${projectId}/${fileName}`,
+          mimeType: 'application/pdf',
+          blob: Buffer.from(bytes).toString('base64'),
+        },
+      },
+    ],
+  };
 }
 
 export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async () => null): McpServer {
@@ -439,6 +476,26 @@ export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async
         await putPlacements(api, projectId, wallId, placements.filter((p) => p.posterId !== posterId));
         return { removed: { posterId, wallId } };
       }),
+  );
+
+  server.registerTool(
+    'get_dimensions_printout',
+    {
+      title: 'Dimensions printout',
+      description:
+        'Builds the app’s printable dimensions sheet for a project: a PDF with one page per wall showing a to-scale ' +
+        'diagram and, for each hung poster, its size, its height from the floor to the bottom of its frame, and the gap ' +
+        'to the nearest poster, obstruction or wall edge on each side. Also returns the same table as text. ' +
+        'The default diagram numbers each poster to match the table, for black-and-white printing; color draws the ' +
+        'walls with their artwork instead.',
+      inputSchema: {
+        projectId: projectIdArg,
+        lengthMode: z.enum(['inches', 'feet-inches']).default('inches').describe('Show lengths as inches, or as feet and inches.'),
+        color: z.boolean().default(false).describe('Draw each wall with its poster artwork instead of numbered boxes.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    ({ projectId, lengthMode, color }) => printout(api, fetchImage, projectId, lengthMode, color).catch(fail),
   );
 
   server.registerTool(

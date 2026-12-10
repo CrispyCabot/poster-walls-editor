@@ -3,6 +3,7 @@ import type { AuthedEnv } from '../auth.js';
 import { ApiError } from '../errors.js';
 import { browsePublic, previewsFor, viewProject } from '../db/previews.js';
 import { listProjects } from '../db/projects.js';
+import { type ImageFetcher, renderWallPicture } from '../mcp/snapshot.js';
 
 export interface BrowseDb {
   browsePublic: typeof browsePublic;
@@ -30,6 +31,7 @@ export function registerBrowseRoutes(
   requireAuth: MiddlewareHandler,
   optionalAuth: MiddlewareHandler,
   db: BrowseDb,
+  fetchImage: ImageFetcher,
 ): void {
   /**
    * Everything needed to render a project, for whoever is looking.
@@ -43,6 +45,16 @@ export function registerBrowseRoutes(
     const view = await db.viewProject(c.req.param('id'), viewer?.sub ?? null);
     if (view === null) throw new ApiError(404, 'not_found', 'Not found');
     return c.json(view);
+  });
+
+  /** A wall drawn with its artwork, for the color dimensions printout. */
+  app.get('/projects/:id/walls/:wallId/picture', optionalAuth, async (c) => {
+    const viewer = c.get('user') as { sub: string } | undefined;
+    const view = await db.viewProject(c.req.param('id'), viewer?.sub ?? null);
+    const wall = view?.walls.find((w) => w.id === c.req.param('wallId'));
+    if (view === null || wall === undefined) throw new ApiError(404, 'not_found', 'Not found');
+    const jpeg = await renderWallPicture(wall, view.posters, view.placementsByWall[wall.id] ?? [], fetchImage);
+    return c.body(jpeg as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' });
   });
 
   /**

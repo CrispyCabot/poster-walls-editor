@@ -25,7 +25,7 @@ export interface AnalyticsEvents {
   poster_added: { poster_shape: 'rect' | 'circle' | 'diamond'; has_image: YesNo };
   poster_image_set: Record<string, never>;
   poster_placed: Record<string, never>;
-  dimensions_printed: { length_mode: 'inches' | 'feet-inches' };
+  dimensions_printed: { length_mode: 'inches' | 'feet-inches'; color: YesNo };
   project_visibility_changed: { visibility: 'private' | 'public' };
 }
 

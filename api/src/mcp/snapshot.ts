@@ -70,9 +70,14 @@ export interface WallLayout {
   posters: Drawn[];
 }
 
-export function layoutWall(wall: Wall, posters: Poster[], placements: Placement[]): WallLayout {
+export function layoutWall(
+  wall: Wall,
+  posters: Poster[],
+  placements: Placement[],
+  longestSidePx = SNAPSHOT_LONGEST_SIDE_PX,
+): WallLayout {
   const size = { width: wall.widthIn, height: wall.heightIn };
-  const scale = (SNAPSHOT_LONGEST_SIDE_PX - PADDING_PX * 2) / Math.max(size.width, size.height);
+  const scale = (longestSidePx - PADDING_PX * 2) / Math.max(size.width, size.height);
   const viewport = {
     width: Math.round(size.width * scale + PADDING_PX * 2),
     height: Math.round(size.height * scale + PADDING_PX * 2),
@@ -173,4 +178,30 @@ export async function renderPng(svg: string): Promise<Uint8Array> {
   } finally {
     resvg.free();
   }
+}
+
+export const PRINT_LONGEST_SIDE_PX = 2000;
+
+/** The wall alone, cropped to its edges, with artwork drawn in: a JPEG for the color printout. */
+export async function renderWallPicture(
+  wall: Wall,
+  posters: Poster[],
+  placements: Placement[],
+  fetchImage: ImageFetcher,
+): Promise<Uint8Array> {
+  const onWall = new Set(placements.map((p) => p.posterId));
+  const layout = layoutWall(wall, posters.filter((p) => onWall.has(p.id)), placements, PRINT_LONGEST_SIDE_PX);
+  const png = await renderPng(wallSvg(wall, layout, await loadArtwork(layout, fetchImage)));
+  const left = Math.max(0, Math.round(layout.wall.x));
+  const top = Math.max(0, Math.round(layout.wall.y));
+  const jpeg = await sharp(png)
+    .extract({
+      left,
+      top,
+      width: Math.max(1, Math.min(layout.width - left, Math.round(layout.wall.w))),
+      height: Math.max(1, Math.min(layout.height - top, Math.round(layout.wall.h))),
+    })
+    .jpeg({ quality: 85 })
+    .toBuffer();
+  return new Uint8Array(jpeg);
 }
