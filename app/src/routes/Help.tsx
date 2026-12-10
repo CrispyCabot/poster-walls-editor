@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useScreenView } from '../analytics.js';
+import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
 import { COPYRIGHT_URL, PRIVACY_URL } from '../components/legalLinks.js';
 import { SupportEmail } from '../components/SupportEmail.js';
 
@@ -66,13 +67,7 @@ export function Help() {
         anything you need to keep secret.
       </p>
 
-      <h2>Using it from Claude</h2>
-      <p>
-        Poster Walls Editor works inside Claude. In Claude, open Settings, Connectors, Add custom connector,
-        paste <code>https://api.poster-editor.chrisbridewell.dev/mcp</code>, and sign in with your Poster Walls
-        Editor account. Claude can then list, create and change your projects, walls and posters; uploading
-        images still happens in the app.
-      </p>
+      <AiAssistantPanel />
 
       <h2>Your data</h2>
       <ul>
