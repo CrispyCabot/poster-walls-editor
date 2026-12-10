@@ -20,6 +20,33 @@ export function formatLength(inches: number, mode: LengthMode): string {
   return `${feet}' ${trim(remainder)}"`;
 }
 
+/** Inch fractions a printout can round to: 16 is the nearest 1/16", 1 the nearest whole inch. */
+export type InchRounding = 1 | 2 | 4 | 8 | 16;
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+function fractionInches(sixteenths: number, rounding: InchRounding): string {
+  const whole = Math.floor(sixteenths / rounding);
+  const part = sixteenths % rounding;
+  if (part === 0) return `${whole}"`;
+  const divisor = gcd(part, rounding);
+  const fraction = `${part / divisor}/${rounding / divisor}`;
+  return whole === 0 ? `${fraction}"` : `${whole} ${fraction}"`;
+}
+
+/** Like formatLength, but rounded to the nearest 1/rounding inch and written as a fraction, e.g. 52 7/8". */
+export function formatFractionLength(inches: number, mode: LengthMode, rounding: InchRounding = 16): string {
+  const steps = Math.round(inches * rounding);
+  if (mode === 'inches') return fractionInches(steps, rounding);
+  const feet = Math.floor(steps / (12 * rounding));
+  const rest = steps - feet * 12 * rounding;
+  if (feet === 0) return fractionInches(rest, rounding);
+  if (rest === 0) return `${feet}'`;
+  return `${feet}' ${fractionInches(rest, rounding)}`;
+}
+
 const FEET_INCHES = /^(\d+(?:\.\d+)?)'\s*(\d+(?:\.\d+)?)?"?$/;
 const INCHES_ONLY = /^(\d+(?:\.\d+)?)"?$/;
 

@@ -22,17 +22,19 @@ describe('PrintDialog', () => {
     render(<PrintDialog onPrint={onPrint} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(onPrint).toHaveBeenCalledWith({ color: false, dimensions: true });
+    expect(onPrint).toHaveBeenCalledWith({ color: false, dimensions: true, rounding: 16 });
   });
 
   it('passes the chosen options and needs at least one', () => {
     const onPrint = vi.fn().mockResolvedValue(undefined);
     render(<PrintDialog onPrint={onPrint} onClose={() => undefined} />);
+    fireEvent.change(screen.getByRole('combobox', { name: /Round to the nearest/ }), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Dimensions/ }));
+    expect(screen.queryByRole('combobox')).toBeNull();
     expect((screen.getByRole('button', { name: 'Print' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('checkbox', { name: /Color/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
-    expect(onPrint).toHaveBeenCalledWith({ color: true, dimensions: false });
+    expect(onPrint).toHaveBeenCalledWith({ color: true, dimensions: false, rounding: 4 });
   });
 
   it('shows the error and stays open when the PDF fails', async () => {

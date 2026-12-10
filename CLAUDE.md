@@ -25,6 +25,9 @@ Console links and which account owns each console are in the README's "Consoles 
   `api/src/mcp/snapshot.ts` (the snapshot renderer, cropped to the wall);
   the app fetches it from `GET /projects/:id/walls/:wallId/picture`, which
   follows the same access rules as `/projects/:id/view`.
+- Every length is rounded to the nearest 1/16" by default (`options.rounding`,
+  1/16 to a whole inch, chosen in the Print window and the tool's `rounding`)
+  and written as a fraction by `formatFractionLength` in the layout engine.
 - Color without dimensions (`options.dimensions: false`) prints only each
   wall's picture, one page per wall, scaled to fill the page.
 - The renderer needs `@resvg/resvg-wasm` in the Lambda bundle. The CDK

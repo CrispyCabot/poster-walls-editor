@@ -1,10 +1,20 @@
+import type { InchRounding } from '@pwe/layout-engine';
 import { useEffect, useRef, useState } from 'react';
 import type { PrintDialogProps } from './PrintDialogProps.js';
+
+const ROUNDING_CHOICES: { value: InchRounding; label: string }[] = [
+  { value: 16, label: '1/16 inch' },
+  { value: 8, label: '1/8 inch' },
+  { value: 4, label: '1/4 inch' },
+  { value: 2, label: '1/2 inch' },
+  { value: 1, label: 'inch' },
+];
 
 export function PrintDialog({ onPrint, onClose }: PrintDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [color, setColor] = useState(false);
   const [dimensions, setDimensions] = useState(true);
+  const [rounding, setRounding] = useState<InchRounding>(16);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +32,7 @@ export function PrintDialog({ onPrint, onClose }: PrintDialogProps) {
     setError(null);
     setBusy(true);
     try {
-      await onPrint({ color, dimensions });
+      await onPrint({ color, dimensions, rounding });
       dialogRef.current?.close();
     } catch (err) {
       setError(`Could not generate the PDF. ${(err as Error).message}`);
@@ -45,6 +55,18 @@ export function PrintDialog({ onPrint, onClose }: PrintDialogProps) {
             <input type="checkbox" checked={dimensions} onChange={(e) => setDimensions(e.target.checked)} />
             Dimensions: each poster's height from the floor and gaps on every side
           </label>
+          {dimensions && (
+            <label className="printchoices__select">
+              Round to the nearest
+              <select value={rounding} onChange={(e) => setRounding(Number(e.target.value) as InchRounding)}>
+                {ROUNDING_CHOICES.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <p className="muted">
           {!color && !dimensions

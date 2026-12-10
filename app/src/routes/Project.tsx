@@ -114,7 +114,7 @@ function ProjectEditor({ id }: { id: string }) {
 
   const [printOpen, setPrintOpen] = useState(false);
 
-  async function handlePrint({ color, dimensions }: PrintChoices) {
+  async function handlePrint({ color, dimensions, rounding }: PrintChoices) {
     if (data === undefined) return;
     if (color && accessToken === null) throw new Error('Sign in again to print in color.');
     const wallPictures: Record<string, Uint8Array> = {};
@@ -133,6 +133,7 @@ function ProjectEditor({ id }: { id: string }) {
     const bytes = await buildDimensionsPdf(walls, posterList, view.data?.placementsByWall ?? {}, lengthMode, {
       wallPictures,
       dimensions,
+      rounding,
     });
     downloadPdf(bytes, printoutFileName(data.project.name, { color, dimensions }));
     logEvent('dimensions_printed', {
