@@ -1,6 +1,7 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
+import { TABLE_MAX_READ_REQUEST_UNITS, TABLE_MAX_WRITE_REQUEST_UNITS } from '../lib/constructs/data.js';
 import { MainStack } from '../lib/main-stack.js';
 
 let cached: Template | undefined;
@@ -209,6 +210,26 @@ describe('upload limits', () => {
 });
 
 describe('cost and abuse guards', () => {
+  it('caps the table and its index at a maximum on-demand throughput', () => {
+    synth().hasResourceProperties('AWS::DynamoDB::GlobalTable', {
+      WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: TABLE_MAX_WRITE_REQUEST_UNITS },
+      Replicas: [
+        Match.objectLike({
+          ReadOnDemandThroughputSettings: { MaxReadRequestUnits: TABLE_MAX_READ_REQUEST_UNITS },
+          GlobalSecondaryIndexes: [
+            { IndexName: 'GSI1', ReadOnDemandThroughputSettings: { MaxReadRequestUnits: TABLE_MAX_READ_REQUEST_UNITS } },
+          ],
+        }),
+      ],
+      GlobalSecondaryIndexes: [
+        Match.objectLike({
+          IndexName: 'GSI1',
+          WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: TABLE_MAX_WRITE_REQUEST_UNITS },
+        }),
+      ],
+    });
+  });
+
   it('throttles the API', () => {
     synth().hasResourceProperties('AWS::ApiGatewayV2::Stage', {
       DefaultRouteSettings: { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100 },
