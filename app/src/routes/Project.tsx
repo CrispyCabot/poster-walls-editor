@@ -435,6 +435,7 @@ function ProjectEditor({ id }: { id: string }) {
                 type="button"
                 className="btn--small btn--tab"
                 aria-pressed={snapOn}
+                title="Line posters up with each other, obstructions and the wall edges"
                 onClick={() => setSnapOn(!snapOn)}
               >
                 Snap
@@ -490,6 +491,15 @@ function ProjectEditor({ id }: { id: string }) {
                 }
               />
             </div>
+
+            <p className="stage-hint muted" data-testid="snap-hint">
+              <span className="stage-hint__pointer">
+                Hold <kbd>Alt</kbd> (<kbd>Option</kbd> on Mac) while dragging to place a poster freely, without snapping.
+              </span>
+              <span className="stage-hint__touch">
+                Turn off Snap to place posters freely.
+              </span>
+            </p>
 
             {showSetup && (
               <div>

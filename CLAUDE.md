@@ -37,6 +37,17 @@ Console links and which account owns each console are in the README's "Consoles 
   prunes packages it did not install; copied first, the wasm file was removed
   and every snapshot and color print failed with a 500.
 
+## Snapping
+
+- `WallCanvas` snaps a dragged poster with `snapCenter` from the layout
+  engine. The editor's Snap button sets `snapOptions` (threshold 0 is off).
+  Holding Alt (Option on Mac) during a drag skips snapping for that move,
+  read from the pointer event's `altKey`. The canvas swallows a lone Alt
+  keyup so Windows browsers don't move focus to their menu.
+- The hint under the wall shows the Alt key on devices with hover, and the
+  Snap button on touch screens (`@media (hover: none)`), which covers the
+  Android app.
+
 ## Pricing, help and legal links
 
 - `/pricing` and `/help` are public pages. Their first drafts are in
