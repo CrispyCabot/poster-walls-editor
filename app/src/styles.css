@@ -151,6 +151,91 @@ a {
   margin-bottom: 20px;
 }
 
+/* --- footer and text pages ----------------------------------------------- */
+
+.sitefooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  padding: 10px 16px;
+  margin-top: auto;
+  font-size: 0.8rem;
+  border-top: var(--border-width) solid var(--border);
+  background: var(--surface);
+  flex: 0 0 auto;
+}
+
+.sitefooter a {
+  color: var(--text-soft);
+  text-decoration: none;
+}
+
+.sitefooter a:hover {
+  color: var(--accent);
+}
+
+.prose {
+  max-width: 760px;
+}
+
+.prose h2 {
+  margin-top: 28px;
+}
+
+.prose p,
+.prose ul,
+.prose ol {
+  margin: 0 0 12px;
+}
+
+.prose li + li {
+  margin-top: 6px;
+}
+
+.tablewrap {
+  overflow-x: auto;
+  margin: 16px 0;
+}
+
+.plans {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.plans th,
+.plans td {
+  padding: 8px 10px;
+  border-bottom: var(--border-width) solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.plans thead th {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  border-bottom-color: var(--border-strong);
+}
+
+.plans tbody th {
+  font-weight: 400;
+  color: var(--text-soft);
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* --- cards & forms -------------------------------------------------------- */
 
 .card {

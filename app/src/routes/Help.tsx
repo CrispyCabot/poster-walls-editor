@@ -1,0 +1,109 @@
+import { Link } from 'react-router';
+import { useScreenView } from '../analytics.js';
+import { COPYRIGHT_URL, PRIVACY_URL } from '../components/legalLinks.js';
+import { SupportEmail } from '../components/SupportEmail.js';
+
+export function Help() {
+  useScreenView('help');
+
+  return (
+    <main className="page prose">
+      <h1>Help</h1>
+      <p>
+        Poster Walls Editor helps you plan a gallery wall before you put holes in it. Questions not answered
+        here go to <SupportEmail />; replies usually come within 2 business days.
+      </p>
+
+      <h2>Getting started</h2>
+      <ol>
+        <li>
+          <strong>Create a project</strong> for the room or wall you are planning.
+        </li>
+        <li>
+          <strong>Add a wall</strong> with its real width and height, then add what is already on it: doors,
+          windows, outlets, switches.
+        </li>
+        <li>
+          <strong>Build your poster library</strong>: each poster's frame size, and an image or a color.
+        </li>
+        <li>
+          <strong>Arrange</strong>: drag posters onto the wall. Everything is to scale, so what fits on screen
+          fits on the wall.
+        </li>
+        <li>
+          <strong>Print the dimensions sheet</strong>: it shows exactly where each nail goes, measured from the
+          floor and the wall's left edge.
+        </li>
+      </ol>
+
+      <h2>Plans and limits</h2>
+      <p>
+        The free plan includes 5 projects, 1 wall per project, 50 posters per project and 5 uploaded images. Pro
+        raises these to 100 projects, 25 walls, 500 posters and 1,000 images. Your usage is shown on the Projects
+        page. See <Link to="/pricing">Pricing</Link>.
+      </p>
+      <p>
+        At a limit, the app tells you which one you reached. If you go over a limit (for example when Pro ends),
+        nothing is deleted: the extra projects, walls and posters become read-only, and you can still view, print
+        and delete them.
+      </p>
+
+      <h2>Images</h2>
+      <ul>
+        <li>
+          Uploads can be up to 10 MB (25 MB on Pro). Each image is resized to at most 2,400 pixels on its longest
+          side and saved as WebP, which keeps walls quick to load.
+        </li>
+        <li>Only upload images you own or have permission to use. Most posters are someone else's artwork.</li>
+        <li>An image is deleted when no poster uses it any more, or when its project is deleted.</li>
+      </ul>
+
+      <h2>Sharing</h2>
+      <p>
+        Projects are private unless you make one public. A public project, its walls and its images can be seen
+        by anyone with the link and can appear in public browsing. You can make it private again at any time. An
+        image in a private project can be opened by anyone who has its exact web address, so do not upload
+        anything you need to keep secret.
+      </p>
+
+      <h2>Using it from Claude</h2>
+      <p>
+        Poster Walls Editor works inside Claude. In Claude, open Settings, Connectors, Add custom connector,
+        paste <code>https://api.poster-editor.chrisbridewell.dev/mcp</code>, and sign in with your Poster Walls
+        Editor account. Claude can then list, create and change your projects, walls and posters; uploading
+        images still happens in the app.
+      </p>
+
+      <h2>Your data</h2>
+      <ul>
+        <li>
+          <strong>Export</strong>: print or save the dimensions sheet as a PDF. For a full copy of your projects,
+          email support and ask for one.
+        </li>
+        <li>
+          <strong>Delete your account</strong>: Account page, Delete account, or the{' '}
+          <Link to="/delete-account">delete account page</Link>. It deletes your projects, images and account in
+          every app on chrisbridewell.dev.
+        </li>
+        <li>
+          How your data is handled: <a href={PRIVACY_URL}>Privacy Policy</a>.
+        </li>
+      </ul>
+
+      <h2>Report a problem</h2>
+      <ul>
+        <li>
+          <strong>Something broken</strong>: email <SupportEmail /> with what you did and what happened. A
+          screenshot helps.
+        </li>
+        <li>
+          <strong>A public project that breaks the rules</strong>: email support.
+        </li>
+        <li>
+          <strong>Your artwork used without permission</strong>: follow the{' '}
+          <a href={COPYRIGHT_URL}>Copyright Policy</a>.
+        </li>
+      </ul>
+    </main>
+  );
+}

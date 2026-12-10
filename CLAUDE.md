@@ -10,6 +10,20 @@ When a change touches data collected or shared (new fields, uploads, analytics, 
 
 Console links and which account owns each console are in the README's "Consoles and accounts" section and in `docs/accounts-and-consoles.md` in CrispyCabot/chrisbridewell-app-monetization. When a console ID, link, owning account or the app's Play status changes, update both. This repo is public, so it names the accounts only as the personal Google account and the Play developer account, never their addresses.
 
+## Pricing, help and legal links
+
+- `/pricing` and `/help` are public pages. Their first drafts are in
+  CrispyCabot/chrisbridewell-app-monetization `docs/site-pages/`; the published
+  pages are now the source of truth. Both state the plan limits as text, so a
+  change to `api/src/limits/plans.ts` must update them too.
+- Pro shows "Coming soon" on the pricing page until Paddle checkout exists. When
+  checkout ships, add the buy button there and the billing section to the help
+  page (upgrade, Manage billing, refunds).
+- `SiteFooter` links Pricing, Help and the shared Terms, Refunds, Privacy and
+  Copyright pages on chrisbridewell.dev (`components/legalLinks.ts`) on every
+  route. The sign-in and sign-up screen links Terms and Privacy. Paddle's
+  domain review needs these links.
+
 ## Account deletion
 
 Every app on the shared Cognito pool deletes accounts the same way (see
