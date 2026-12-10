@@ -40,6 +40,8 @@ export interface WallCanvasProps {
   /** Draws a brief pulsing ring around this poster; a new key replays it. */
   highlight?: { posterId: string; key: number } | null;
   onHighlightEnd?: () => void;
+  /** Posters cannot be dragged. */
+  readOnly?: boolean;
 }
 
 const NO_SNAP: SnapOptions = { threshold: 0, gridIn: 0 };
@@ -55,6 +57,7 @@ export function WallCanvas({
   duplicatePosterIds = new Set(),
   highlight = null,
   onHighlightEnd,
+  readOnly = false,
 }: WallCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -124,7 +127,7 @@ export function WallCanvas({
       viewBox={`0 0 ${viewport.width} ${viewport.height}`}
       role="img"
       aria-label={`${wall.name}, ${formatLength(wall.widthIn, lengthMode)} wide by ${formatLength(wall.heightIn, lengthMode)} tall`}
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: readOnly ? 'auto' : 'none' }}
       onPointerMove={(e) => {
         if (dragging === null) return;
         const poster = byId.get(dragging);
@@ -287,8 +290,9 @@ export function WallCanvas({
           <g
             key={placement.posterId}
             data-testid={`poster-${placement.posterId}`}
-            style={{ cursor: dragging === placement.posterId ? 'grabbing' : 'grab' }}
+            style={{ cursor: readOnly ? 'default' : dragging === placement.posterId ? 'grabbing' : 'grab' }}
             onPointerDown={(e) => {
+              if (readOnly) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               setDragging(placement.posterId);
               setPreview(placement);

@@ -20,6 +20,7 @@ import { registerMcpRoutes } from './mcp/routes.js';
 import { type ImageFetcher, cloudFrontImageFetcher } from './mcp/snapshot.js';
 import { type ProjectDb, defaultProjectDb, registerProjectRoutes } from './routes/projects.js';
 import { registerAccountRoutes } from './routes/account.js';
+import { registerCopyRoutes } from './routes/copy.js';
 import { registerImageRoutes } from './routes/images.js';
 import { type BrowseDb, defaultBrowseDb, registerBrowseRoutes } from './routes/browse.js';
 import { type PosterDb, defaultPosterDb, registerPosterRoutes } from './routes/posters.js';
@@ -87,7 +88,9 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   );
   registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion);
   registerProjectRoutes(app, requireAuth, projectDb, guard);
-  registerWallRoutes(app, requireAuth, deps.wallDb ?? defaultWallDb, guard);
+  const wallDb = deps.wallDb ?? defaultWallDb;
+  registerWallRoutes(app, requireAuth, wallDb, guard);
+  registerCopyRoutes(app, requireAuth, { projectDb, wallDb, posterDb }, guard);
   registerImageRoutes(app, requireAuth, guard);
   registerPosterRoutes(app, requireAuth, posterDb, guard);
 

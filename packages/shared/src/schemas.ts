@@ -126,3 +126,17 @@ export const ProjectPreviewSchema = z.object({
   placements: z.array(PlacementSchema),
 });
 export type ProjectPreview = z.infer<typeof ProjectPreviewSchema>;
+
+/**
+ * A whole project sent as one body, to become a new project. Ids are only
+ * references between walls, posters and placements; the server assigns new ones.
+ */
+export const CopyProjectSchema = z.object({
+  name: z.string().min(1).max(200),
+  visibility: VisibilitySchema.default('private'),
+  walls: z.array(WallSchema).max(100),
+  posters: z.array(PosterSchema).max(1000),
+  placementsByWall: z.record(IdSchema, z.array(PlacementSchema).max(MAX_PLACEMENTS_PER_WALL)),
+});
+export type CopyProject = z.infer<typeof CopyProjectSchema>;
+export type CopyProjectInput = z.input<typeof CopyProjectSchema>;
