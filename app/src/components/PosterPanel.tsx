@@ -1,6 +1,7 @@
 import type { LengthMode } from '@pwe/layout-engine';
 import type { CreatePosterInput, Poster } from '@pwe/shared';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { isLimitError } from '../api/client.js';
 import { getConfig } from '../config.js';
 import { LocateButton } from './LocateButton.js';
 import { PosterEditDialog } from './PosterEditDialog.js';
@@ -28,9 +29,11 @@ export interface PosterPanelProps {
   /** Replaces an existing poster, keeping its id so placements survive. */
   onUpdate: (posterId: string, poster: CreatePosterInput) => Promise<void>;
   /** Plan usage shown under the heading, such as "12 of 50 posters". */
-  usageNote?: string;
+  usageNote?: ReactNode;
   /** Why no poster can be added right now; the add form is hidden while set. */
-  blockedReason?: string;
+  blockedReason?: ReactNode;
+  /** Shown after an upload refused for the plan's image limit. */
+  upgradeHint: ReactNode;
 }
 
 function hangStatus(onThisWall: boolean, onAnyWall: boolean) {
@@ -55,6 +58,7 @@ export function PosterPanel({
   onUpdate,
   usageNote,
   blockedReason,
+  upgradeHint,
 }: PosterPanelProps) {
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -62,7 +66,7 @@ export function PosterPanel({
   const [values, setValues] = useState(EMPTY_POSTER_FORM);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -82,7 +86,12 @@ export function PosterPanel({
       // The file input holds its own value.
       (e.target as HTMLFormElement).reset();
     } catch (err) {
-      setError(`Could not upload that image. ${(err as Error).message}`);
+      setError(
+        <>
+          Could not upload that image. {(err as Error).message}
+          {isLimitError(err) && upgradeHint}
+        </>,
+      );
     } finally {
       setBusy(false);
     }
@@ -173,6 +182,7 @@ export function PosterPanel({
           key={editing.id}
           poster={editing}
           onUpload={onUpload}
+          upgradeHint={upgradeHint}
           onSave={(poster) => onUpdate(editing.id, poster)}
           onDelete={() => onDelete(editing.id)}
           onClose={() => setEditingId(null)}

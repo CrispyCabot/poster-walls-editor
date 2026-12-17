@@ -52,3 +52,7 @@ export async function apiFetch<T>(
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
+export function isLimitError(err: unknown): boolean {
+  return err instanceof ApiError && err.code === 'limit_reached';
+}

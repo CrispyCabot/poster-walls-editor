@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useScreenView } from '../analytics.js';
+import { isLimitError } from '../api/client.js';
 import { PLAN_NAMES, countOf } from '../api/planLabels.js';
 import { useAccount, useCreateProject, useDeleteProject, useProjectPreviews } from '../api/queries.js';
 import { ProjectCard } from '../components/ProjectCard.js';
+import { UpgradeHint } from '../components/UpgradeHint.js';
 
 export function Projects() {
   const { data, isLoading, error } = useProjectPreviews();
@@ -26,6 +28,7 @@ export function Projects() {
   const summary = account.data;
   const atLimit = summary !== undefined && summary.usage.projects >= summary.limits.projects;
   const readOnlyIds = new Set(summary?.readOnlyProjectIds ?? []);
+  const upgradeHint = summary?.plan === 'free' ? <UpgradeHint /> : null;
 
   return (
     <div className="page">
@@ -42,6 +45,7 @@ export function Projects() {
         <p className="notice" role="status">
           You have more projects than the {PLAN_NAMES[summary!.plan]} plan allows, so {readOnlyIds.size === 1 ? 'one is' : `${readOnlyIds.size} are`} read-only.
           Nothing is deleted: read-only projects can still be opened, printed and deleted.
+          {upgradeHint}
         </p>
       )}
 
@@ -73,6 +77,7 @@ export function Projects() {
         {atLimit && (
           <p className="muted">
             The {PLAN_NAMES[summary.plan]} plan allows {summary.limits.projects} projects. Delete one to start another.
+            {upgradeHint}
           </p>
         )}
       </form>
@@ -80,6 +85,7 @@ export function Projects() {
       {create.error && (
         <p className="notice notice--alert" role="alert">
           Could not create that project. {(create.error as Error).message}
+          {isLimitError(create.error) && upgradeHint}
         </p>
       )}
 

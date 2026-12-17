@@ -141,13 +141,17 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 - Uploads go to `incoming/` through a presigned POST with a size cap, then the
   API re-encodes them to WebP (2,400 px max edge) under `i/uploads/<sub>/` and
   deletes the original. Uploads are also capped per hour, and an image's file
-  is removed when the last poster using it goes.
+  is removed when the last poster using it goes. Uploads that no saved poster
+  uses stop counting once the edit that made them ends (see CLAUDE.md,
+  "Unsaved uploads").
 - Images uploaded before limits existed (`i/<uuid>.<ext>`) are left as they
   are and don't count toward the image limit.
 - A wall takes at most 50 obstructions and 500 placements.
 - Projects open read-only. Edit keeps changes in the browser with undo
   (Ctrl+Z or the Undo button) until Save changes, Cancel, or Move to new
   project (`POST /projects/:id/copy`, which also copies the uploaded images).
+  Leaving with unsaved changes asks first.
+- Every Free plan limit note links to `/account`, where Pro is bought.
 - The public `/pricing` and `/help` pages (`app/src/routes/Pricing.tsx`,
   `Help.tsx`) repeat these numbers as text, so change them together.
 

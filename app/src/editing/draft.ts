@@ -49,6 +49,9 @@ function samePlacements(a: Placement[], b: Placement[]): boolean {
   );
 }
 
+export const draftImageKeys = (draft: ProjectDraft): string[] =>
+  draft.posters.flatMap((p) => (p.imageKey === undefined ? [] : [p.imageKey]));
+
 export function isDirty(base: ProjectDraft, draft: ProjectDraft): boolean {
   if (base.name !== draft.name || base.visibility !== draft.visibility) return true;
   if (base.walls.length !== draft.walls.length || base.posters.length !== draft.posters.length) return true;

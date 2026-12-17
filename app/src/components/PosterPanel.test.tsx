@@ -1,6 +1,7 @@
 import type { Poster } from '@pwe/shared';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/client.js';
 import type { PosterLocation } from './PosterLocation.js';
 import { PosterPanel, type PosterPanelProps } from './PosterPanel.js';
 
@@ -52,6 +53,7 @@ function renderPanel(overrides: Partial<PosterPanelProps> = {}) {
     onLocate: vi.fn(),
     onUpload: vi.fn(async () => 'uploaded-key'),
     onUpdate: vi.fn(async () => {}),
+    upgradeHint: null,
     ...overrides,
   };
   render(<PosterPanel {...props} />);
@@ -166,5 +168,21 @@ describe('plan limits', () => {
     expect(screen.getByText('50 of 50 posters')).toBeTruthy();
     expect(screen.getByText(/allows 50 posters per project/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add poster' })).toBeNull();
+  });
+
+  it('follows an upload refused for the image limit with the upgrade hint', async () => {
+    renderPanel({
+      onUpload: vi.fn(async () => Promise.reject(new ApiError(429, 'limit_reached', 'The Free plan allows 5 uploaded images.'))),
+      upgradeHint: <a href="/account">Upgrade to Pro</a>,
+    });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Jaws' } });
+    fireEvent.change(screen.getByLabelText('Image (optional)'), {
+      target: { files: [new File(['x'], 'jaws.png', { type: 'image/png' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add poster' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Could not upload that image. The Free plan allows 5 uploaded images.Upgrade to Pro');
+    expect(within(alert).getByRole('link', { name: 'Upgrade to Pro' })).toBeTruthy();
   });
 });

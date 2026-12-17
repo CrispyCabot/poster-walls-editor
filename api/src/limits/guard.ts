@@ -6,8 +6,6 @@ import type { Account } from './Account.js';
 import type { GuardDeps } from './GuardDeps.js';
 import type { ProjectState } from './ProjectState.js';
 
-const ORPHAN_AGE_MS = 60 * 60 * 1000;
-
 const PLAN_NAMES = { free: 'Free', pro: 'Pro' } as const;
 
 /**
@@ -103,19 +101,24 @@ export function createGuard(deps: GuardDeps) {
     await deps.accountDb.deleteImageRecord(user.sub, imageId);
   }
 
-  /** Uploads that never ended up on a poster would otherwise count against the image limit forever. */
-  async function releaseOrphans(user: AuthedUser, projectId: string, posters: Pick<Poster, 'imageKey'>[]) {
+  /**
+   * Uploads used by no saved poster and not kept by the open edit would otherwise
+   * count against the image limit forever. Returns the images left.
+   */
+  async function releaseUnused(
+    user: AuthedUser,
+    projectId: string,
+    posters: Pick<Poster, 'imageKey'>[],
+    keep: string[],
+  ) {
     const images = await deps.accountDb.listImages(user.sub);
-    const cutoff = Date.now() - ORPHAN_AGE_MS;
-    const used = new Set(posters.map((p) => p.imageKey));
-    const orphans = images.filter(
-      (i) => i.projectId === projectId && !used.has(i.imageKey) && Date.parse(i.createdAt) < cutoff,
-    );
-    for (const orphan of orphans) {
-      await deps.imageStore.remove(imageFile(orphan.imageKey));
-      await deps.accountDb.deleteImageRecord(user.sub, orphan.imageId);
+    const used = new Set([...posters.map((p) => p.imageKey), ...keep]);
+    const unused = images.filter((i) => i.projectId === projectId && !used.has(i.imageKey));
+    for (const image of unused) {
+      await deps.imageStore.remove(imageFile(image.imageKey));
+      await deps.accountDb.deleteImageRecord(user.sub, image.imageId);
     }
-    return images.filter((i) => !orphans.includes(i));
+    return images.filter((i) => !unused.includes(i));
   }
 
   async function releaseProjectImages(user: AuthedUser, projectId: string): Promise<void> {
@@ -132,7 +135,7 @@ export function createGuard(deps: GuardDeps) {
     editableState,
     assertUsableImage,
     releaseImage,
-    releaseOrphans,
+    releaseUnused,
     releaseProjectImages,
   };
 }

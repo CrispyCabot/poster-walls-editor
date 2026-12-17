@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DiscardChangesDialog } from './DiscardChangesDialog.js';
 import type { EditBarProps } from './EditBarProps.js';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -57,22 +58,13 @@ export function EditBar({
       </div>
 
       {confirmingCancel && (
-        <div className="editbar__row" role="alert">
-          <span>Discard your unsaved changes?</span>
-          <button
-            type="button"
-            className="btn--danger"
-            onClick={() => {
-              setConfirmingCancel(false);
-              onCancel();
-            }}
-          >
-            Discard
-          </button>
-          <button type="button" className="btn--small" onClick={() => setConfirmingCancel(false)}>
-            Keep editing
-          </button>
-        </div>
+        <DiscardChangesDialog
+          onDiscard={() => {
+            setConfirmingCancel(false);
+            onCancel();
+          }}
+          onKeepEditing={() => setConfirmingCancel(false)}
+        />
       )}
 
       {copyName !== null && (

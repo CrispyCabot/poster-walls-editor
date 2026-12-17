@@ -266,7 +266,7 @@ describe('poster images', () => {
 describe('uploads', () => {
   it('signs an upload capped at the plan’s size and logs it', async () => {
     const { send, accounts } = build();
-    const res = await send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/jpeg' });
+    const res = await send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/jpeg', keep: [] });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { uploadId: string; maxBytes: number; upload: { fields: Record<string, string> } };
     expect(body.maxBytes).toBe(PLAN_LIMITS.free.uploadBytes);
@@ -275,26 +275,43 @@ describe('uploads', () => {
   });
 
   it('refuses unsupported types', async () => {
-    const res = await build().send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/svg+xml' });
+    const res = await build().send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/svg+xml', keep: [] });
     expect(res.status).toBe(400);
   });
 
-  it('stops at the image limit, counting only uploads still in use', async () => {
+  it('stops at the image limit, counting only uploads a saved poster or the open edit uses', async () => {
     const used = Array.from({ length: 5 }, (_, i) => image({ imageId: `id-${i}`, imageKey: `uploads/${SUB}/k${i}.webp` }));
     const posters = used.map((u, i) => poster(i, u.imageKey));
-    const full = await build({ images: used, posters }).send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/png' });
+    const full = await build({ images: used, posters }).send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/png', keep: [] });
     expect(full.status).toBe(429);
 
-    const stale = used.map((u) => ({ ...u, createdAt: '2026-01-01T00:00:00.000Z' }));
-    const freed = build({ images: stale });
-    expect((await freed.send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/png' })).status).toBe(200);
-    expect(freed.images.removed).toHaveLength(5);
+    const kept = await build({ images: used }).send('POST', '/projects/proj-0/images/upload-url', {
+      contentType: 'image/png',
+      keep: used.map((u) => u.imageKey),
+    });
+    expect(kept.status).toBe(429);
+
+    const freed = build({ images: used });
+    const res = await freed.send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/png', keep: [used[0]!.imageKey] });
+    expect(res.status).toBe(200);
+    expect(freed.images.removed).toHaveLength(4);
+    expect(freed.accounts.images.map((i) => i.imageKey)).toEqual([used[0]!.imageKey]);
+  });
+
+  it('releases uploads that no saved poster or open edit uses, in that project only', async () => {
+    const mine = Array.from({ length: 3 }, (_, i) => image({ imageId: `id-${i}`, imageKey: `uploads/${SUB}/k${i}.webp` }));
+    const elsewhere = image({ imageId: 'other', imageKey: `uploads/${SUB}/other.webp`, projectId: 'proj-9' });
+    const { send, images, accounts } = build({ images: [...mine, elsewhere], posters: [poster(0, mine[0]!.imageKey)] });
+    const res = await send('POST', '/projects/proj-0/images/release', { keep: [mine[1]!.imageKey] });
+    expect(res.status).toBe(204);
+    expect(images.removed).toEqual([`i/${mine[2]!.imageKey}`]);
+    expect(accounts.images.map((i) => i.imageKey)).toEqual([mine[0]!.imageKey, mine[1]!.imageKey, elsewhere.imageKey]);
   });
 
   it('rate limits uploads per hour', async () => {
     const { send, accounts } = build();
     for (let i = 0; i < PLAN_LIMITS.free.uploadsPerHour; i++) accounts.uploads.push(new Date());
-    const res = await send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/png' });
+    const res = await send('POST', '/projects/proj-0/images/upload-url', { contentType: 'image/png', keep: [] });
     expect(res.status).toBe(429);
     expect(await errorCode(res)).toBe('rate_limited');
   });
