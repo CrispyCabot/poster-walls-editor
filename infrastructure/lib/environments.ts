@@ -17,6 +17,8 @@ export const PRODUCTION: AppEnvironment = {
     tableMaxReadRequestUnits: 1000,
     tableMaxWriteRequestUnits: 500,
     accountPurgeReservedConcurrency: 2,
+    exportMaxProjects: 100,
+    exportMaxBytes: 4_000_000,
   },
 };
 
@@ -32,5 +34,7 @@ export const DEV: AppEnvironment = {
     tableMaxReadRequestUnits: 100,
     tableMaxWriteRequestUnits: 50,
     accountPurgeReservedConcurrency: 1,
+    exportMaxProjects: 25,
+    exportMaxBytes: 4_000_000,
   },
 };

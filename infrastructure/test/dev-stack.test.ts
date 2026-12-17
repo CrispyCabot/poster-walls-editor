@@ -87,6 +87,7 @@ describe('dev stack', () => {
     t.hasResourceProperties('AWS::DynamoDB::GlobalTable', {
       WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: DEV.limits.tableMaxWriteRequestUnits },
     });
+    expect(apiEnvironment(t)).toMatchObject({ EXPORT_MAX_PROJECTS: String(DEV.limits.exportMaxProjects) });
   });
 
   it('skips the production-only alarms, WAF and backups and is disposable', () => {

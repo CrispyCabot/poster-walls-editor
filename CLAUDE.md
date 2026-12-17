@@ -181,6 +181,49 @@ notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
   route. The sign-in and sign-up screen links Terms and Privacy. Paddle's
   domain review needs these links.
 
+## Data export
+
+People have a right to a copy of their data; this is the self-service copy.
+
+- **Route**: `GET /account/export` in `api/src/routes/export.ts`, bearer auth
+  like every route. Tokens issued to the MCP connector client get 403
+  (`isConnectorToken`, shared with `DELETE /account`), and there is no MCP tool.
+- **Read path**: mirrors `purgeAccount`. Projects come from the `USER#<sub>`
+  index (`listProjects`); each one's whole `PROJECT#<id>` partition is read in
+  one paginated query (`loadProjectContents`, `api/src/db/loadProjectContents.ts`)
+  and skipped unless `META.ownerId` is the caller. Projects are read one at a
+  time, newest first, so a big export doesn't spike the table's read cap.
+- **Email**: Cognito `GetUser` with the caller's own access token
+  (`api/src/account/lookupEmail.ts`), so the API needs no IAM access to the
+  pool. A token without the `aws.cognito.signin.user.admin` scope (sessions
+  carried over from the old hosted UI) gets 401 `sign_in_again`.
+- **Document** (`AccountExport`, `exportVersion` 1, compact JSON):
+  `exportVersion`, `generatedAt`, `account` (`sub`, `email`, `plan`, `limits`,
+  `usage` with `projects` and `uploadedImages`, `billing` as `BillingSummary`
+  or null), `uploadedImages` (id, URL, project id, bytes, `uploadedAt`) and
+  `projects` (id, name, visibility, created and updated times, `walls` with
+  their obstructions and `placements`, and `posters` with `imageUrl` in place
+  of `imageKey`). Paddle subscription and customer ids are left out: the
+  customer portal and Paddle's receipts already show them. Internal fields
+  (`ownerId`, `version`, `UPLOAD#` rate-limit entries) are left out too.
+  Bump `EXPORT_VERSION` when the shape changes.
+- **Images**: URLs are `IMAGE_BASE_URL` + `/i/<key>` (CloudFront), never bytes.
+- **Limits**: `exportMaxProjects` (prd 100, dev 25) and `exportMaxBytes` (4 MB)
+  in `EnvironmentLimits`, passed to the API as `EXPORT_MAX_PROJECTS` and
+  `EXPORT_MAX_BYTES` (and to `.env.local` through the `ExportMaxProjects` and
+  `ExportMaxBytes` stack outputs). Over either, 413 `export_too_large` asks the
+  user to email support. The byte cap stays under Lambda's 6 MB response
+  payload limit, which counts the body after JSON escaping. A Pro project near
+  its wall and placement limits is about 1.4 MB, so the byte cap is the one
+  large accounts hit.
+- **Response**: `Content-Disposition: attachment; filename="poster-walls-export-YYYY-MM-DD.json"`
+  (UTC date). CORS exposes `Content-Disposition` so the SPA can read the name.
+- **UI**: `DownloadMyData` (`app/src/components/DownloadMyData.tsx`) on
+  `/account` fetches through `app/src/api/fetchAccountExport.ts` and saves with
+  `app/src/download/saveBlob.ts` (object URL and anchor). An Android WebView
+  ignores blob downloads, so the Android app needs a native save or share path
+  in `saveBlob`'s place.
+
 ## Account deletion
 
 Every app on the shared Cognito pool deletes accounts the same way (see

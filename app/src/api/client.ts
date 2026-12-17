@@ -34,23 +34,25 @@ export async function apiFetch<T>(
     },
   });
 
-  if (!res.ok) {
-    // A non-JSON body is possible (a CloudFront or gateway error page), so
-    // parsing must never be what surfaces to the user.
-    let code = 'request_failed';
-    let message = `Request failed with ${res.status}`;
-    try {
-      const body = (await res.json()) as ErrorBody;
-      code = body.error?.code ?? code;
-      message = body.error?.message ?? message;
-    } catch {
-      // keep the defaults
-    }
-    throw new ApiError(res.status, code, message);
-  }
+  if (!res.ok) throw await apiErrorFrom(res);
 
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+export async function apiErrorFrom(res: Response): Promise<ApiError> {
+  // A non-JSON body is possible (a CloudFront or gateway error page), so
+  // parsing must never be what surfaces to the user.
+  let code = 'request_failed';
+  let message = `Request failed with ${res.status}`;
+  try {
+    const body = (await res.json()) as ErrorBody;
+    code = body.error?.code ?? code;
+    message = body.error?.message ?? message;
+  } catch {
+    // keep the defaults
+  }
+  return new ApiError(res.status, code, message);
 }
 
 export function isLimitError(err: unknown): boolean {

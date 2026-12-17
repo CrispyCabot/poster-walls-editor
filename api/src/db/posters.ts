@@ -59,16 +59,20 @@ export async function listPosters(
     }),
   );
 
-  return (result.Items ?? []).map((i) => ({
-    id: String(i.id),
-    name: String(i.name),
-    widthIn: Number(i.widthIn),
-    heightIn: Number(i.heightIn),
-    frameWidthIn: Number(i.frameWidthIn),
-    frameColor: String(i.frameColor),
-    shape: toShape(i.shape),
-    ...(i.imageKey === undefined ? {} : { imageKey: String(i.imageKey) }),
-  }));
+  return (result.Items ?? []).map(toPoster);
+}
+
+export function toPoster(item: Record<string, unknown>): Poster {
+  return {
+    id: String(item.id),
+    name: String(item.name),
+    widthIn: Number(item.widthIn),
+    heightIn: Number(item.heightIn),
+    frameWidthIn: Number(item.frameWidthIn),
+    frameColor: String(item.frameColor),
+    shape: toShape(item.shape),
+    ...(item.imageKey === undefined ? {} : { imageKey: String(item.imageKey) }),
+  };
 }
 
 export async function removePoster(
@@ -93,7 +97,7 @@ export async function removePoster(
  * variants can be added later without moving the data — the sort key already
  * carries a layout id, which is `default` until variants exist.
  */
-const DEFAULT_LAYOUT = 'default';
+export const DEFAULT_LAYOUT = 'default';
 
 export async function getPlacements(
   projectId: string,
