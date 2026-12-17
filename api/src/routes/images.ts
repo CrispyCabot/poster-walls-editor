@@ -9,6 +9,7 @@ import { type Guard, imageFile, limitReached } from '../limits/guard.js';
 const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
 
 const UploadUrlSchema = z.object({ contentType: z.enum(UPLOAD_TYPES) });
+const KeptImagesSchema = z.object({ keep: z.array(z.string().max(200)) });
 const FinishUploadSchema = z.object({ uploadId: z.uuid() });
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -30,14 +31,17 @@ export function registerImageRoutes(
   app.post('/projects/:id/images/upload-url', requireAuth, async (c) => {
     const user = c.get('user');
     const projectId = c.req.param('id');
-    const parsed = UploadUrlSchema.safeParse(await c.req.json());
+    const body: unknown = await c.req.json();
+    const parsed = UploadUrlSchema.safeParse(body);
     if (!parsed.success) {
       throw new ApiError(400, 'unsupported_type', 'Upload a PNG, JPEG, WebP, or GIF.');
     }
 
+    const { keep } = KeptImagesSchema.parse(body);
+
     const state = await guard.editableState(user, projectId);
     const { limits } = state.account;
-    const images = await guard.releaseOrphans(user, projectId, state.posters);
+    const images = await guard.releaseUnused(user, projectId, state.posters, keep);
     if (images.length >= limits.images) {
       throw limitReached(state.account, limits.images, 'uploaded images', 'Delete a poster with an image to upload another.');
     }
@@ -56,6 +60,15 @@ export function registerImageRoutes(
       limits.uploadBytes,
     );
     return c.json({ uploadId, upload, maxBytes: limits.uploadBytes });
+  });
+
+  app.post('/projects/:id/images/release', requireAuth, async (c) => {
+    const user = c.get('user');
+    const projectId = c.req.param('id');
+    const { keep } = KeptImagesSchema.parse(await c.req.json());
+    const state = await guard.editableState(user, projectId);
+    await guard.releaseUnused(user, projectId, state.posters, keep);
+    return c.body(null, 204);
   });
 
   app.post('/projects/:id/images', requireAuth, async (c) => {

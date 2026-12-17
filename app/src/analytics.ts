@@ -28,7 +28,7 @@ export interface AnalyticsEvents {
   dimensions_printed: { length_mode: 'inches' | 'feet-inches'; color: YesNo; dimensions: YesNo };
   project_visibility_changed: { visibility: 'private' | 'public' };
   project_edit_started: Record<string, never>;
-  project_edit_finished: { outcome: 'saved' | 'cancelled' | 'new_project' };
+  project_edit_finished: { outcome: 'saved' | 'cancelled' | 'left' | 'new_project' };
 }
 
 const OPT_OUT_KEY = 'pwe.analyticsOff';

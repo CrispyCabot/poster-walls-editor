@@ -1,5 +1,6 @@
 import { DeleteAccountPanel } from '@chrisbridewell/auth';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { useScreenView } from '../analytics.js';
 import { deleteAccount } from '../api/deleteAccount.js';
 import { PLAN_NAMES, countOf } from '../api/planLabels.js';
@@ -36,6 +37,11 @@ export function Account() {
         {summary?.billing != null && <ManageBilling billing={summary.billing} />}
         {summary !== undefined && summary.plan === 'free' && checkout !== null && (
           <ProCheckout config={checkout} />
+        )}
+        {summary !== undefined && summary.plan === 'free' && checkout === null && (
+          <p className="muted">
+            Pro is coming soon. <Link to="/pricing">See what it includes</Link>.
+          </p>
         )}
       </section>
 

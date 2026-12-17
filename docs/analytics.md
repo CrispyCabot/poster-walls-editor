@@ -75,7 +75,7 @@ the site, and open GA → **Admin → DebugView**. Click around and each
 | `dimensions_printed`         | A printout PDF is downloaded                   | `length_mode`: `inches` / `feet-inches`; `color`: `yes` / `no`; `dimensions`: `yes` / `no` |
 | `project_visibility_changed` | A saved edit makes a project public or private | `visibility`: `public` / `private`             |
 | `project_edit_started`       | The owner presses Edit on their project        | none                                           |
-| `project_edit_finished`      | The owner leaves edit mode                     | `outcome`: `saved` / `cancelled` / `new_project` |
+| `project_edit_finished`      | The owner leaves edit mode                     | `outcome`: `saved` / `cancelled` / `left` (navigated away and discarded) / `new_project` |
 
 `wall_added`, `poster_added`, `poster_image_set`, `poster_placed` and
 `obstruction_added` fire when the change is made in edit mode, so they also

@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { isLimitError } from '../api/client.js';
 import { getConfig } from '../config.js';
 import { PosterFields } from './PosterFields.js';
 import type { PosterEditDialogProps } from './PosterEditDialogProps.js';
 import { parsePosterForm, posterFormFrom } from './posterForm.js';
 
-export function PosterEditDialog({ poster, onSave, onUpload, onDelete, onClose }: PosterEditDialogProps) {
+export function PosterEditDialog({ poster, onSave, onUpload, upgradeHint, onDelete, onClose }: PosterEditDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [values, setValues] = useState(() => posterFormFrom(poster));
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -35,7 +36,12 @@ export function PosterEditDialog({ poster, onSave, onUpload, onDelete, onClose }
       await onSave({ ...parsed.poster, ...(imageKey === undefined ? {} : { imageKey }) });
       dialogRef.current?.close();
     } catch (err) {
-      setError(`Could not save the poster. ${(err as Error).message}`);
+      setError(
+        <>
+          Could not save the poster. {(err as Error).message}
+          {isLimitError(err) && upgradeHint}
+        </>,
+      );
     } finally {
       setBusy(false);
     }

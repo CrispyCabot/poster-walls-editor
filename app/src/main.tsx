@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { Outlet, RouterProvider, createBrowserRouter } from 'react-router';
 import '@chrisbridewell/agent-connect/styles.css';
 import '@chrisbridewell/auth/styles.css';
 import './styles.css';
@@ -39,42 +39,55 @@ const queryClient = new QueryClient({
   },
 });
 
+function AppShell() {
+  return (
+    <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <Masthead />
+        <Outlet />
+        <SiteFooter />
+      </QueryClientProvider>
+    </AuthProvider>
+  );
+}
+
+// A data router, because the editor's unsaved-changes guard needs useBlocker.
+const router = createBrowserRouter([
+  {
+    element: <AppShell />,
+    children: [
+      { path: '/', element: <Home /> },
+      { path: '/sign-in', element: <SignInPage /> },
+      { path: '/delete-account', element: <DeleteAccount /> },
+      { path: '/pricing', element: <Pricing /> },
+      { path: '/help', element: <Help /> },
+      {
+        path: '/account',
+        element: (
+          <RequireAuth>
+            <Account />
+          </RequireAuth>
+        ),
+      },
+      { path: '/checkout', element: <Checkout /> },
+      {
+        path: '/projects',
+        element: (
+          <RequireAuth>
+            <Projects />
+          </RequireAuth>
+        ),
+      },
+      // Not gated: public projects open for signed-out visitors. The page reads
+      // isOwner from the API and offers editing only then.
+      { path: '/projects/:id', element: <Project /> },
+      { path: '*', element: null },
+    ],
+  },
+]);
+
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <QueryClientProvider client={queryClient}>
-          <Masthead />
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/sign-in" element={<SignInPage />} />
-            <Route path="/delete-account" element={<DeleteAccount />} />
-            <Route path="/pricing" element={<Pricing />} />
-            <Route path="/help" element={<Help />} />
-            <Route
-              path="/account"
-              element={
-                <RequireAuth>
-                  <Account />
-                </RequireAuth>
-              }
-            />
-            <Route path="/checkout" element={<Checkout />} />
-            <Route
-              path="/projects"
-              element={
-                <RequireAuth>
-                  <Projects />
-                </RequireAuth>
-              }
-            />
-            {/* Not gated: public projects open for signed-out visitors. The
-                page reads isOwner from the API and offers editing only then. */}
-            <Route path="/projects/:id" element={<Project />} />
-          </Routes>
-          <SiteFooter />
-        </QueryClientProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <RouterProvider router={router} />
   </StrictMode>,
 );

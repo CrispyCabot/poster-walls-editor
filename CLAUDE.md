@@ -56,8 +56,12 @@ Console links and which account owns each console are in the README's "Consoles 
   public project get the same viewer without the owner actions.
 - Edit refetches the project view and its version, then works on a local
   `ProjectDraft` (`app/src/editing/`). Nothing reaches the API until the owner
-  presses Save changes or Move to new project; Cancel drops the draft. The
-  page warns before closing with unsaved changes.
+  presses Save changes or Move to new project; Cancel drops the draft.
+- With unsaved changes, Cancel and any in-app navigation to another page
+  (links, the back button) open `DiscardChangesDialog`, and closing or
+  reloading the tab gets the browser's own prompt. `useUnsavedChangesGuard`
+  does both with `useBlocker`, which is why `main.tsx` uses a data router
+  (`createBrowserRouter`) rather than `BrowserRouter`.
 - `useDraftHistory` keeps every state of the draft (200 at most) for undo.
   The Undo button and Ctrl+Z / Cmd+Z (`useUndoShortcut`, ignored while typing
   in a text field) step back one change. Changes passed with the same
@@ -80,8 +84,16 @@ Console links and which account owns each console are in the README's "Consoles 
   the project, copies each uploaded image the draft uses to the new project
   (images belong to one project), and adds the walls, posters and placements
   under new ids. If anything fails it deletes what it made. The original
-  project is not changed. Image uploads during an edit are stored at once;
-  any that no saved poster uses are removed later by `releaseOrphans`.
+  project is not changed.
+- Unsaved uploads: an image uploaded during an edit is stored and counted
+  against the image limit at once. `releaseUnused` (`api/src/limits/guard.ts`)
+  deletes a project's uploads that no saved poster uses and the caller's
+  `keep` list doesn't name. It runs on every `upload-url` request, with
+  `keep` set to the draft's image keys, and on `POST /projects/:id/images/release`,
+  which the editor calls with an empty `keep` after Save, Cancel, Move to new
+  project, leaving through the dialog, and when Edit starts (which catches a
+  tab closed mid-edit). Two tabs editing the same project at once can
+  therefore delete each other's unsaved uploads.
 - The copy body is the largest request the app sends. A Pro project near its
   limits with many obstructions can pass the 256 KB body limit and get 413.
 - The Android app runs the same web app, so the Undo button is the way to undo
@@ -96,6 +108,11 @@ Console links and which account owns each console are in the README's "Consoles 
   CrispyCabot/chrisbridewell-app-monetization `docs/site-pages/`; the published
   pages are now the source of truth. Both state the plan limits as text, so a
   change to `api/src/limits/plans.ts` must update them too.
+- Every note that says a Free plan limit was reached (walls, posters, uploaded
+  images, projects, read-only projects, and API `limit_reached` errors) ends
+  with `UpgradeHint`, a link to `/account`. That page shows the Paddle checkout
+  when `paddleCheckoutConfig` is set, and otherwise says Pro is coming soon
+  with a link to `/pricing`.
 - Pro shows "Coming soon" on the pricing page until Paddle checkout exists. When
   checkout ships, add the buy button there and the billing section to the help
   page (upgrade, Manage billing, refunds).

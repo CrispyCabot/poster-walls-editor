@@ -204,19 +204,20 @@ export function useDeletePoster(projectId: string) {
 
 /**
  * Posts the original straight to S3 under a size-capped policy, then asks the
- * API to re-encode it. Resolves to the stored image key.
+ * API to re-encode it. Resolves to the stored image key. `keep` lists the
+ * images the open edit uses; the API deletes the project's other unsaved uploads.
  */
 export function useUploadImage(projectId: string) {
   const token = useToken();
   const qc = useQueryClient();
-  return async (file: File): Promise<string> => {
+  return async (file: File, keep: string[]): Promise<string> => {
     const { uploadId, upload, maxBytes } = await apiFetch<{
       uploadId: string;
       upload: { url: string; fields: Record<string, string> };
       maxBytes: number;
     }>(`/projects/${projectId}/images/upload-url`, required(token), {
       method: 'POST',
-      body: JSON.stringify({ contentType: file.type }),
+      body: JSON.stringify({ contentType: file.type, keep }),
     });
 
     if (file.size > maxBytes) {

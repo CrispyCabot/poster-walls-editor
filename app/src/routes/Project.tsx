@@ -11,9 +11,11 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { logEvent, useScreenView } from '../analytics.js';
 import { type ProjectView, queryKeys, useProject, useProjectAccess, useProjectView, useUploadImage } from '../api/queries.js';
+import { isLimitError } from '../api/client.js';
 import { fetchWallPicture } from '../api/fetchWallPicture.js';
 import { PLAN_NAMES, countOf, megabytes } from '../api/planLabels.js';
 import { useAuth } from '../auth/AuthProvider.js';
+import { DiscardChangesDialog } from '../components/DiscardChangesDialog.js';
 import { EditBar } from '../components/EditBar.js';
 import { EditableName } from '../components/EditableName.js';
 import { ObstructionForm } from '../components/ObstructionForm.js';
@@ -21,12 +23,14 @@ import { ObstructionRow } from '../components/ObstructionRow.js';
 import { PosterPanel } from '../components/PosterPanel.js';
 import { findPosterLocations } from '../components/posterLocations.js';
 import { WallCanvas } from '../components/WallCanvas.js';
+import { UpgradeHint } from '../components/UpgradeHint.js';
 import { WallSettings } from '../components/WallSettings.js';
-import { isDirty, newDraftId, saveDraft } from '../editing/draft.js';
-import { copyProject, draftApi } from '../editing/serverDraftApi.js';
+import { draftImageKeys, isDirty, newDraftId, saveDraft } from '../editing/draft.js';
+import { copyProject, draftApi, releaseUnusedImages } from '../editing/serverDraftApi.js';
 import type { ProjectDraft } from '../editing/ProjectDraft.js';
 import { useDraftHistory } from '../editing/useDraftHistory.js';
 import { useUndoShortcut } from '../editing/useUndoShortcut.js';
+import { useUnsavedChangesGuard } from '../editing/useUnsavedChangesGuard.js';
 import { ProjectViewer } from './ProjectViewer.js';
 
 /** Large fixed drawing surface; CSS scales it down to fit the stage. */
@@ -66,21 +70,31 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
   const [base, setBase] = useState<ProjectDraft | null>(null);
   const [starting, setStarting] = useState(false);
   const [busy, setBusy] = useState<'save' | 'copy' | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
+  const [editError, setEditError] = useState<ReactNode>(null);
 
   const draft = history.draft;
   const editing = base !== null && draft !== null;
   const dirty = editing && isDirty(base, draft);
   useUndoShortcut(editing && busy === null, history.undo);
+  const leaving = useUnsavedChangesGuard(dirty);
+  const isFree = access.data?.plan === 'free';
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const failure = (text: string, err: unknown) => (
+    <>
+      {text} {errorText(err)}
+      {isFree && isLimitError(err) && <UpgradeHint />}
+    </>
+  );
+
+  /** Uploads made during an edit are stored at once; this frees the ones the saved project doesn't use. */
+  async function releaseUnsavedUploads(token: string) {
+    await releaseUnusedImages(id, token, []);
+    void qc.invalidateQueries({ queryKey: queryKeys.account });
+    void qc.invalidateQueries({ queryKey: queryKeys.projectAccess(id) });
+  }
 
   async function startEditing() {
+    if (accessToken === null) return;
     setStarting(true);
     setEditError(null);
     try {
@@ -97,9 +111,11 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
       };
       setBase(snapshot);
       history.start(snapshot);
+      // Frees uploads left by an edit that was closed without saving.
+      void releaseUnsavedUploads(accessToken);
       logEvent('project_edit_started', {});
     } catch (err) {
-      setEditError(`Could not start editing. ${errorText(err)}`);
+      setEditError(failure('Could not start editing.', err));
     } finally {
       setStarting(false);
     }
@@ -128,7 +144,7 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
         history.start(result.draft);
       }
       void refresh();
-      setEditError(`Some changes were not saved. ${errorText(result.error)}`);
+      setEditError(failure('Some changes were not saved.', result.error));
       setBusy(null);
       return;
     }
@@ -137,11 +153,21 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
     await refresh();
     stopEditing();
     setBusy(null);
+    void releaseUnsavedUploads(accessToken);
   }
 
   function cancel() {
+    if (accessToken === null) return;
     logEvent('project_edit_finished', { outcome: 'cancelled' });
     stopEditing();
+    void releaseUnsavedUploads(accessToken);
+  }
+
+  function leaveWithoutSaving(proceed: () => void) {
+    if (accessToken === null) return;
+    logEvent('project_edit_finished', { outcome: 'left' });
+    void releaseUnsavedUploads(accessToken);
+    proceed();
   }
 
   async function saveAsNew(name: string) {
@@ -152,10 +178,11 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
       const created = await copyProject(id, accessToken, draft, name);
       logEvent('project_edit_finished', { outcome: 'new_project' });
       stopEditing();
+      void releaseUnsavedUploads(accessToken);
       await refresh();
       void navigate(`/projects/${created.id}`);
     } catch (err) {
-      setEditError(`Could not create the new project. ${errorText(err)}`);
+      setEditError(failure('Could not create the new project.', err));
     } finally {
       setBusy(null);
     }
@@ -204,7 +231,13 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
             onPrint: handlePrint,
             ...(plan?.readOnly === true
               ? {
-                  editBlockedReason: `This project is read-only because your account has more projects than the ${PLAN_NAMES[plan.plan]} plan allows. It can still be viewed, printed and deleted.`,
+                  editBlockedReason: (
+                    <>
+                      This project is read-only because your account has more projects than the {PLAN_NAMES[plan.plan]} plan
+                      allows. It can still be viewed, printed and deleted.
+                      {isFree && <UpgradeHint />}
+                    </>
+                  ),
                 }
               : {}),
           }}
@@ -214,24 +247,32 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
   }
 
   return (
-    <ProjectEditor
-      id={id}
-      draft={draft}
-      change={history.change}
-      editBar={
-        <EditBar
-          dirty={dirty}
-          busy={busy}
-          canUndo={history.canUndo}
-          error={editError}
-          defaultCopyName={`${draft.name} (copy)`}
-          onUndo={history.undo}
-          onSave={() => void save()}
-          onCancel={cancel}
-          onSaveAsNew={(name) => void saveAsNew(name)}
+    <>
+      {leaving.state === 'blocked' && (
+        <DiscardChangesDialog
+          onDiscard={() => leaveWithoutSaving(leaving.proceed)}
+          onKeepEditing={leaving.reset}
         />
-      }
-    />
+      )}
+      <ProjectEditor
+        id={id}
+        draft={draft}
+        change={history.change}
+        editBar={
+          <EditBar
+            dirty={dirty}
+            busy={busy}
+            canUndo={history.canUndo}
+            error={editError}
+            defaultCopyName={`${draft.name} (copy)`}
+            onUndo={history.undo}
+            onSave={() => void save()}
+            onCancel={cancel}
+            onSaveAsNew={(name) => void saveAsNew(name)}
+          />
+        }
+      />
+    </>
   );
 }
 
@@ -301,6 +342,7 @@ function ProjectEditor({
 
   const plan = access.data;
   const planName = plan === undefined ? '' : PLAN_NAMES[plan.plan];
+  const upgradeHint = plan?.plan === 'free' ? <UpgradeHint /> : null;
   const projectReadOnly = plan?.readOnly === true;
   const readOnlyWalls = new Set(plan?.readOnlyWallIds ?? []);
   const wallsFull = plan !== undefined && walls.length >= plan.limits.wallsPerProject;
@@ -390,6 +432,7 @@ function ProjectEditor({
             The {planName} plan allows {plan.limits.wallsPerProject}{' '}
             {plan.limits.wallsPerProject === 1 ? 'wall per project' : 'walls per project'}. Start a new
             project for another wall.
+            {upgradeHint}
           </p>
         ) : (
           <form
@@ -481,16 +524,32 @@ function ProjectEditor({
               onRemoveFromWall={(posterId) =>
                 writePlacements(current.filter((p) => p.posterId !== posterId))
               }
-              onUpload={uploadImage}
+              onUpload={(file) => uploadImage(file, draftImageKeys(draft))}
+              upgradeHint={upgradeHint}
               {...(plan === undefined
                 ? {}
                 : {
-                    usageNote: `${countOf(posterList.length, plan.limits.postersPerProject, 'posters')} · ${countOf(plan.usage.images, plan.limits.images, 'uploaded images')} · images up to ${megabytes(plan.limits.uploadBytes)}`,
+                    usageNote: (
+                      <>
+                        {countOf(posterList.length, plan.limits.postersPerProject, 'posters')} ·{' '}
+                        {countOf(plan.usage.images, plan.limits.images, 'uploaded images')} · images up to{' '}
+                        {megabytes(plan.limits.uploadBytes)}
+                        {plan.usage.images >= plan.limits.images && upgradeHint}
+                      </>
+                    ),
                   })}
               {...(projectReadOnly
                 ? { blockedReason: 'This project is read-only, so no posters can be added.' }
                 : postersFull
-                  ? { blockedReason: `The ${planName} plan allows ${plan.limits.postersPerProject} posters per project. Delete one to add another.` }
+                  ? {
+                      blockedReason: (
+                        <>
+                          The {planName} plan allows {plan.limits.postersPerProject} posters per project. Delete one to
+                          add another.
+                          {upgradeHint}
+                        </>
+                      ),
+                    }
                   : {})}
               onUpdate={async (posterId, poster) => {
                 const before = posterList.find((p) => p.id === posterId);

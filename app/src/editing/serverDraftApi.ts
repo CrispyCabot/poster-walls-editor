@@ -38,3 +38,11 @@ export async function copyProject(projectId: string, token: string, draft: Proje
   });
   return project;
 }
+
+/** Deletes this project's uploads that no saved poster uses and `keep` does not list, so they stop counting against the image limit. */
+export function releaseUnusedImages(projectId: string, token: string, keep: string[]) {
+  return apiFetch<void>(`/projects/${projectId}/images/release`, token, {
+    method: 'POST',
+    body: JSON.stringify({ keep }),
+  });
+}
