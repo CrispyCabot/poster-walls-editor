@@ -2,6 +2,16 @@
 
 See README.md for layout, commands, plans and the AI assistant connector.
 
+## Environments and deploys
+
+There are two environments, production (`PosterWalls`) and dev
+(`PosterWallsDev`, https://dev.poster-editor.chrisbridewell.dev), defined in
+`infrastructure/lib/environments.ts`; README "Environments" has the details.
+Nothing deploys on push: the owner runs the **Deploy** workflow by hand and
+picks the branch and `dev`, `prd` or `both`, so merging to `main` does not
+change the live site. A new hardcoded limit goes in `EnvironmentLimits` with a value
+for each environment.
+
 ## Google Play and the privacy policy
 
 The website is live and covered by the shared privacy policy at `https://chrisbridewell.dev/privacy` (`app/src/routes/Privacy.tsx` in CrispyCabot/chrisbridewell-home-website). A Play listing is planned as `dev.chrisbridewell.posterwallseditor` once the Android app exists, drafted in CrispyCabot/chrisbridewell-app-monetization `docs/play-store/poster-walls-editor.md`.
@@ -108,6 +118,7 @@ Console links and which account owns each console are in the README's "Consoles 
 
 Every app on the shared Cognito pool deletes accounts the same way (see
 `infrastructure/README.md`, "Account deletion", in chrisbridewell-infrastructure).
+Dev has its own pool, which the shared Lambda does not know; see "Dev" below.
 
 - **Route**: `DELETE /account` (the API has no version prefix) in
   `api/src/routes/account.ts`. It verifies the bearer token like every other
@@ -122,12 +133,17 @@ Every app on the shared Cognito pool deletes accounts the same way (see
   `api/src/accountPurge.ts`, logic in `api/src/account/purgeAccount.ts`).
   Input `{ sub, email }`; returns `{ projects, items, objects }` counts and
   throws on any failure. 20 s timeout, reserved concurrency
-  `ACCOUNT_PURGE_RESERVED_CONCURRENCY` (2), log group
+  `accountPurgeReservedConcurrency` (2), log group
   `/aws/lambda/poster-walls-editor-account-purge`.
 - **Registration**: SSM `StringParameter`
   `/core/account-deletion/purgers/poster-walls-editor` holds the purge
   function's name. The API role may invoke only
   `arn:aws:lambda:<region>:<account>:function:account-deletion`.
+- **Dev**: `ACCOUNT_DELETION_FUNCTION` is `poster-walls-editor-dev-account-deletion`
+  (handler `api/src/devAccountDeletion.ts`, the same construct with
+  `ownUserPool` set). It runs `purgeAccount`, then `AdminDeleteUser` on the dev
+  pool with the sub as the username, and returns the shared Lambda's result
+  shape. Nothing is registered under `/core/account-deletion/purgers/`.
 
 ### What the purge removes
 
@@ -191,7 +207,8 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
 - **Portal**: `POST /billing/portal` creates a customer portal session with
   the API key and returns `urls.general.overview`; never stored.
 - **Secrets**: `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET` GitHub secrets are
-  written by `deploy.yml` to SSM SecureStrings `/poster-walls-editor/paddle/*`
+  written by `deploy-environment.yml` to SSM SecureStrings
+  `/poster-walls-editor/paddle/*` (dev: `/poster-walls-editor-dev/paddle/*`)
   (only when they differ), so they stay out of the CloudFormation template.
   The Lambda reads them with `ssm:GetParameters` and caches them for 5 minutes
   (`SECRETS_CACHE_MS`). `PADDLE_ENVIRONMENT` and `PADDLE_PRO_PRODUCT_ID` reach
@@ -201,9 +218,14 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
   checkout to Free users and "Manage billing" to anyone with a `billing`
   record. `/checkout` is public and loads Paddle.js, which opens checkout by
   itself for the `_ptxn` links in Paddle's emails.
+- **Environments**: the GitHub `dev` environment sets no Paddle values, so dev
+  uses the repository-level sandbox ones. The `production` environment sets
+  `PADDLE_CHECKOUT_ENABLED=false` until live Paddle keys exist, then holds the
+  live secrets and variables. The sandbox notification destination points at
+  dev's API.
 - **Local testing**: add the `VITE_PADDLE_*` values to `.env.local` and run
-  `npm run dev` with a sandbox token. Webhooks still go to the deployed API, so
-  the sandbox webhook secret must be deployed first.
+  `npm run dev` with a sandbox token. Webhooks still go to the deployed dev API,
+  so the sandbox webhook secret must be deployed to dev first.
 - **Account deletion**: `DELETE /account` first cancels a subscription that is
   not already `canceled`, effective immediately, through Paddle's API
   (`cancelSubscription`). If that fails, or no API key is configured, the

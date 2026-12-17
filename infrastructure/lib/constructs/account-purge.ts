@@ -1,4 +1,5 @@
 import { Duration, RemovalPolicy, Tags } from 'aws-cdk-lib';
+import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -10,16 +11,23 @@ import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
 import { PROJECT_TAG } from '../tags.js';
 
-export const ACCOUNT_PURGE_RESERVED_CONCURRENCY = 2;
-export const ACCOUNT_PURGE_FUNCTION_NAME = `${PROJECT_TAG}-account-purge`;
 export const ACCOUNT_PURGER_PARAMETER = `/core/account-deletion/purgers/${PROJECT_TAG}`;
 
 export interface AccountPurgeConstructProps {
   readonly table: dynamodb.TableV2;
   readonly imagesBucket: s3.Bucket;
+  readonly functionName: string;
+  readonly reservedConcurrency: number;
+  /**
+   * Dev's own pool, which the shared account-deletion Lambda does not know.
+   * Given one, the function deletes the user from it after purging and is
+   * what the API invokes directly. Without one, it registers with the shared
+   * Lambda, which invokes it.
+   */
+  readonly ownUserPool?: cognito.IUserPool;
 }
 
-/** Called by the shared account-deletion Lambda to remove one user's data from this app. */
+/** Removes one user's data from this app. */
 export class AccountPurgeConstruct extends Construct {
   readonly fn: NodejsFunction;
 
@@ -28,20 +36,22 @@ export class AccountPurgeConstruct extends Construct {
     Tags.of(this).add('component', 'account-deletion');
 
     const logGroup = new logs.LogGroup(this, 'FnLogGroup', {
-      logGroupName: `/aws/lambda/${ACCOUNT_PURGE_FUNCTION_NAME}`,
+      logGroupName: `/aws/lambda/${props.functionName}`,
       retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
     this.fn = new NodejsFunction(this, 'Fn', {
-      functionName: ACCOUNT_PURGE_FUNCTION_NAME,
-      entry: fileURLToPath(new URL('../../../api/src/accountPurge.ts', import.meta.url)),
+      functionName: props.functionName,
+      entry: fileURLToPath(
+        new URL(props.ownUserPool === undefined ? '../../../api/src/accountPurge.ts' : '../../../api/src/devAccountDeletion.ts', import.meta.url),
+      ),
       handler: 'handler',
       runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 512,
       timeout: Duration.seconds(20),
-      reservedConcurrentExecutions: ACCOUNT_PURGE_RESERVED_CONCURRENCY,
+      reservedConcurrentExecutions: props.reservedConcurrency,
       logGroup,
       environment: {
         TABLE_NAME: props.table.tableName,
@@ -70,6 +80,12 @@ export class AccountPurgeConstruct extends Construct {
         resources: [props.imagesBucket.arnForObjects('i/*'), props.imagesBucket.arnForObjects('incoming/*')],
       }),
     );
+
+    if (props.ownUserPool !== undefined) {
+      this.fn.addEnvironment('USER_POOL_ID', props.ownUserPool.userPoolId);
+      props.ownUserPool.grant(this.fn, 'cognito-idp:AdminDeleteUser');
+      return;
+    }
 
     new ssm.StringParameter(this, 'PurgerRegistration', {
       parameterName: ACCOUNT_PURGER_PARAMETER,

@@ -1,7 +1,7 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import { TABLE_MAX_READ_REQUEST_UNITS, TABLE_MAX_WRITE_REQUEST_UNITS } from '../lib/constructs/data.js';
+import { PRODUCTION } from '../lib/environments.js';
 import { MainStack } from '../lib/main-stack.js';
 
 let cached: Template | undefined;
@@ -17,6 +17,7 @@ function synth(): Template {
     const app = new App();
     const stack = new MainStack(app, 'TestStack', {
       env: { account: '111111111111', region: 'us-east-1' },
+      environment: PRODUCTION,
       useCustomDomain: false,
     });
     cached = Template.fromStack(stack);
@@ -241,19 +242,19 @@ describe('upload limits', () => {
 describe('cost and abuse guards', () => {
   it('caps the table and its index at a maximum on-demand throughput', () => {
     synth().hasResourceProperties('AWS::DynamoDB::GlobalTable', {
-      WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: TABLE_MAX_WRITE_REQUEST_UNITS },
+      WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: PRODUCTION.limits.tableMaxWriteRequestUnits },
       Replicas: [
         Match.objectLike({
-          ReadOnDemandThroughputSettings: { MaxReadRequestUnits: TABLE_MAX_READ_REQUEST_UNITS },
+          ReadOnDemandThroughputSettings: { MaxReadRequestUnits: PRODUCTION.limits.tableMaxReadRequestUnits },
           GlobalSecondaryIndexes: [
-            { IndexName: 'GSI1', ReadOnDemandThroughputSettings: { MaxReadRequestUnits: TABLE_MAX_READ_REQUEST_UNITS } },
+            { IndexName: 'GSI1', ReadOnDemandThroughputSettings: { MaxReadRequestUnits: PRODUCTION.limits.tableMaxReadRequestUnits } },
           ],
         }),
       ],
       GlobalSecondaryIndexes: [
         Match.objectLike({
           IndexName: 'GSI1',
-          WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: TABLE_MAX_WRITE_REQUEST_UNITS },
+          WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: PRODUCTION.limits.tableMaxWriteRequestUnits },
         }),
       ],
     });

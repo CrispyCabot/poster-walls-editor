@@ -1,0 +1,112 @@
+name: Deploy environment
+# Called by deploy.yml once per environment. Values set on the GitHub
+# environment override the repository-level ones of the same name.
+on:
+  workflow_call:
+    inputs:
+      github-environment:
+        type: string
+        required: true
+      stack-name:
+        type: string
+        required: true
+      parameter-prefix:
+        type: string
+        required: true
+      analytics:
+        type: boolean
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.github-environment }}
+    concurrency:
+      group: deploy-${{ inputs.github-environment }}
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # Phase 1 — infrastructure. The SPA build needs values that only exist
+      # after this completes.
+      # Kept out of the CloudFormation template; the API reads them at runtime.
+      - name: Store Paddle secrets
+        env:
+          PADDLE_API_KEY: ${{ secrets.PADDLE_API_KEY }}
+          PADDLE_WEBHOOK_SECRET: ${{ secrets.PADDLE_WEBHOOK_SECRET }}
+          PARAMETER_PREFIX: ${{ inputs.parameter-prefix }}
+        run: |
+          store() {
+            [ -n "$2" ] || { echo "$1 not set; skipped."; return; }
+            current="$(aws ssm get-parameter --name "$1" --with-decryption --query Parameter.Value --output text 2>/dev/null || true)"
+            [ "$current" = "$2" ] || aws ssm put-parameter --name "$1" --type SecureString --overwrite --value "$2" > /dev/null
+          }
+          store "$PARAMETER_PREFIX/paddle/api-key" "$PADDLE_API_KEY"
+          store "$PARAMETER_PREFIX/paddle/webhook-secret" "$PADDLE_WEBHOOK_SECRET"
+
+      - name: Deploy infrastructure
+        run: npx cdk deploy "$STACK_NAME" --require-approval never
+        working-directory: infrastructure
+        env:
+          STACK_NAME: ${{ inputs.stack-name }}
+          PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
+          PADDLE_PRO_PRODUCT_ID: ${{ vars.PADDLE_PRO_PRODUCT_ID }}
+
+      # Phase 2 — read outputs, build the SPA against them, publish.
+      - name: Read stack outputs
+        id: outputs
+        env:
+          STACK_NAME: ${{ inputs.stack-name }}
+        run: |
+          read_output() {
+            aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          {
+            echo "api_url=$(read_output ApiUrl)"
+            echo "user_pool_id=$(read_output UserPoolId)"
+            echo "client_id=$(read_output UserPoolClientId)"
+            echo "web_bucket=$(read_output WebBucketName)"
+            echo "distribution_id=$(read_output DistributionId)"
+            echo "web_url=$(read_output WebUrl)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Analytics stays off in dev so test traffic never reaches the live Firebase project.
+      - name: Build SPA
+        run: npm run build --workspace @pwe/app
+        env:
+          VITE_API_URL: ${{ steps.outputs.outputs.api_url }}
+          VITE_USER_POOL_ID: ${{ steps.outputs.outputs.user_pool_id }}
+          VITE_USER_POOL_CLIENT_ID: ${{ steps.outputs.outputs.client_id }}
+          VITE_FIREBASE_API_KEY: ${{ inputs.analytics && (vars.FIREBASE_WEB_API_KEY || secrets.FIREBASE_WEB_API_KEY) || '' }}
+          VITE_FIREBASE_PROJECT_ID: ${{ inputs.analytics && (vars.FIREBASE_PROJECT_ID || secrets.FIREBASE_PROJECT_ID) || '' }}
+          VITE_FIREBASE_APP_ID: ${{ inputs.analytics && (vars.FIREBASE_WEB_APP_ID || secrets.FIREBASE_WEB_APP_ID) || '' }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ inputs.analytics && (vars.FIREBASE_MEASUREMENT_ID || secrets.FIREBASE_MEASUREMENT_ID) || '' }}
+          VITE_PADDLE_CHECKOUT: ${{ vars.PADDLE_CHECKOUT_ENABLED }}
+          VITE_PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
+          VITE_PADDLE_CLIENT_TOKEN: ${{ secrets.PADDLE_CLIENT_TOKEN }}
+          VITE_PADDLE_PRICE_MONTHLY: ${{ vars.PADDLE_PRICE_MONTHLY }}
+          VITE_PADDLE_PRICE_YEARLY: ${{ vars.PADDLE_PRICE_YEARLY }}
+
+      - name: Publish
+        run: |
+          aws s3 sync app/dist "s3://${{ steps.outputs.outputs.web_bucket }}" --delete
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ steps.outputs.outputs.distribution_id }}" \
+            --paths '/*'
+
+      - name: Summary
+        run: echo "Deployed ${{ steps.outputs.outputs.web_url }} (${{ inputs.github-environment }})" >> "$GITHUB_STEP_SUMMARY"

@@ -2,12 +2,13 @@ import { RemovalPolicy, Tags } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { Construct } from 'constructs';
 
-export const TABLE_MAX_READ_REQUEST_UNITS = 1000;
-export const TABLE_MAX_WRITE_REQUEST_UNITS = 500;
-const maxThroughput = {
-  maxReadRequestUnits: TABLE_MAX_READ_REQUEST_UNITS,
-  maxWriteRequestUnits: TABLE_MAX_WRITE_REQUEST_UNITS,
-};
+import type { EnvironmentLimits } from '../EnvironmentLimits.js';
+
+export interface DataConstructProps {
+  readonly limits: EnvironmentLimits;
+  /** Production keeps its table and backups through a stack delete; dev's are disposable. */
+  readonly isProduction: boolean;
+}
 
 /**
  * Single-table store. Every access pattern in the spec resolves from the
@@ -16,8 +17,13 @@ const maxThroughput = {
 export class DataConstruct extends Construct {
   readonly table: dynamodb.TableV2;
 
-  constructor(scope: Construct, id: string) {
+  constructor(scope: Construct, id: string, props: DataConstructProps) {
     super(scope, id);
+
+    const maxThroughput = {
+      maxReadRequestUnits: props.limits.tableMaxReadRequestUnits,
+      maxWriteRequestUnits: props.limits.tableMaxWriteRequestUnits,
+    };
 
     // The only stateful resource in the stack, and the one whose cost and
     // backup posture is worth being able to filter for on its own.
@@ -27,8 +33,8 @@ export class DataConstruct extends Construct {
       partitionKey: { name: 'PK', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'SK', type: dynamodb.AttributeType.STRING },
       billing: dynamodb.Billing.onDemand(maxThroughput),
-      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
-      removalPolicy: RemovalPolicy.RETAIN,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: props.isProduction },
+      removalPolicy: props.isProduction ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       timeToLiveAttribute: 'expiresAt',
       globalSecondaryIndexes: [
         {

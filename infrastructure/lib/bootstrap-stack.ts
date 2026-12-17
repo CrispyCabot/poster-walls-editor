@@ -1,6 +1,7 @@
 import { CfnOutput, Stack, Tags, type StackProps } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
+import { PRODUCTION } from './environments.js';
 import { applyStandardTags } from './tags.js';
 
 export interface BootstrapStackProps extends StackProps {
@@ -32,7 +33,7 @@ export class BootstrapStack extends Stack {
   constructor(scope: Construct, id: string, props: BootstrapStackProps) {
     super(scope, id, props);
 
-    applyStandardTags(this);
+    applyStandardTags(this, PRODUCTION.name);
 
     // This stack holds nothing the application runs on — only the identity
     // GitHub Actions assumes. Tagging it separately makes the deploy role easy
@@ -46,8 +47,8 @@ export class BootstrapStack extends Stack {
 
     const role = new iam.Role(this, 'DeployRole', {
       roleName: 'PosterWallsGithubDeploy',
-      // Restricted to this repository. Any branch may deploy; the workflow
-      // itself only runs the deploy job on main.
+      // Restricted to this repository. Any branch may deploy: the Deploy
+      // workflow is run by hand with the branch and environment picked.
       assumedBy: new iam.WebIdentityPrincipal(provider.openIdConnectProviderArn, {
         StringEquals: {
           'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',

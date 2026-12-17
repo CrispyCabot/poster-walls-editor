@@ -33,21 +33,21 @@ npm install
 
 ```bash
 aws login          # the local API talks to real AWS
-npm run dev:env    # writes .env.local from the deployed stack outputs
+npm run dev:env    # writes .env.local from the deployed dev stack's outputs
 npm run dev        # api on :8787, app on :5173
 ```
 
 Then open http://localhost:5173.
 
-Local development runs against the **real** Cognito pool and the **real**
-DynamoDB table, using your AWS credentials. That is deliberate — auth and
-persistence then behave exactly as they do in production, rather than against
-stubs that drift. Sign-in happens inside the app, so it works on localhost
-with no callback URL.
+Local development runs against the deployed **dev** environment's real
+Cognito pool and DynamoDB table, using your AWS credentials, so auth and
+persistence behave as they do when deployed without touching live data. Sign-in
+happens inside the app, so it works on localhost with no callback URL; sign in
+with a dev account. `STACK_NAME=PosterWalls npm run dev:env` points at
+production instead.
 
-Two consequences worth knowing: you are editing live data, and images load from
-the deployed CloudFront distribution, because there is no local equivalent of
-the `/i/*` route.
+Images load from the dev CloudFront distribution, because there is no local
+equivalent of the `/i/*` route.
 
 ## Everyday commands
 
@@ -59,11 +59,45 @@ npm test             # run all tests
 npm run build        # build every workspace
 ```
 
+## Environments
+
+| | Production | Dev |
+|---|---|---|
+| Site | https://poster-editor.chrisbridewell.dev | https://dev.poster-editor.chrisbridewell.dev |
+| API | https://api.poster-editor.chrisbridewell.dev | https://api.dev.poster-editor.chrisbridewell.dev |
+| Stack | `PosterWalls` | `PosterWallsDev` |
+| Sign-in | the shared Cognito pool every app uses | its own pool, `poster-walls-editor-dev-users` |
+| GitHub environment | `production` | `dev` |
+
+Dev has its own table, buckets, CloudFront distribution, API, sign-in pool and
+account deletion Lambda. Its records live in production's
+`poster-editor.chrisbridewell.dev` hosted zone, so dev needs nothing of its own
+at the registrar or in the `chrisbridewell.dev` zone; it follows production's
+delegation wherever that is kept. Dev has lower
+limits than production (see "Cost and abuse guards"), no alarms, no WAF, no
+point-in-time recovery, no analytics, and an `X-Robots-Tag: noindex` header.
+Its data and uploads are deleted with its stack.
+
+Pro and admin in dev come from the dev pool's own `pro` and `admin` groups,
+assigned in the Cognito console like the shared ones.
+
 ## Deploying
 
-Deployment is automatic: pushing to `main` triggers
-`.github/workflows/deploy.yml`, which deploys the CDK stack, builds the SPA
-against the resulting stack outputs, and publishes it.
+Nothing deploys on push. In GitHub, open Actions, **Deploy**, Run workflow,
+pick the branch under "Use workflow from" and the environment: `dev`, `prd` or
+`both`. `both` deploys dev first and skips production if dev fails.
+`.github/workflows/deploy.yml` verifies the branch (typecheck, tests, build,
+synth) and then calls `.github/workflows/deploy-environment.yml` once per
+environment, which deploys the stack, builds the SPA against its outputs and
+publishes it.
+
+Dev adds its records to the hosted zone production creates, so production must
+have been deployed at least once with this workflow before the first dev
+deploy.
+
+Variables and secrets set on a GitHub environment override the
+repository-level ones of the same name, so `dev` uses the repository-level
+Paddle sandbox values and `production` sets its own.
 
 To work with the infrastructure directly, see [infrastructure/README.md](infrastructure/README.md).
 
@@ -119,17 +153,22 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 
 ## Cost and abuse guards
 
+Production and dev values are in `infrastructure/lib/environments.ts`. The
+numbers below are production's; dev allows 5 requests a second (burst 10), 2
+API Lambda copies, 100 read and 50 write units, and 1 account deletion at a
+time. The kill switch covers dev too.
+
 - API Gateway throttles to 50 requests a second (burst 100) across the API.
-- The API Lambda has reserved concurrency of 10 (`API_RESERVED_CONCURRENCY`
-  in `infrastructure/lib/constructs/api.ts`), so it never runs more than 10
-  copies at once. The account kill switch sets it to 0 and restores it.
+- The API Lambda has reserved concurrency of 10 (`apiReservedConcurrency`), so
+  it never runs more than 10 copies at once. The account kill switch sets it
+  to 0 and restores it.
 - Request bodies over 256 KB get 413 `payload_too_large`
   (`MAX_REQUEST_BODY_BYTES` in `api/src/requestBodyLimit.ts`). A wall's 500
   placements are about 45 KB; a Move to new project copy of a large Pro
   project is the biggest body and can pass the limit; images never pass through the API.
 - The table and its `GSI1` index are capped at 1,000 read and 500 write
-  request units a second (`TABLE_MAX_READ_REQUEST_UNITS` and
-  `TABLE_MAX_WRITE_REQUEST_UNITS` in `infrastructure/lib/constructs/data.ts`).
+  request units a second (`tableMaxReadRequestUnits` and
+  `tableMaxWriteRequestUnits`).
   DynamoDB throttles anything above that instead of billing it.
 - `GET /public/projects` caches the public index for a minute per Lambda.
 - A WAF web ACL on CloudFront answers 429 to any IP that requests more than
@@ -191,5 +230,5 @@ Which account owns each console, and the same details for every app, are in [acc
 
 - **Google Play**: planned as `dev.chrisbridewell.posterwallseditor` once the Android app exists; nothing in the Play Console yet.
 - **Firebase** (personal Google account): Google Analytics for the website, in the [Firebase console](https://console.firebase.google.com) and [Google Analytics](https://analytics.google.com); see [docs/analytics.md](docs/analytics.md).
-- **Domain**: `poster-editor.chrisbridewell.dev` and `api.poster-editor.chrisbridewell.dev`, in this stack's Route 53 hosted zone, delegated from Namecheap by NS records. Search Console covers the site through the `chrisbridewell.dev` property ([Search Console](https://search.google.com/search-console?resource_id=sc-domain:chrisbridewell.dev)).
+- **Domain**: `poster-editor.chrisbridewell.dev` and `api.poster-editor.chrisbridewell.dev`, in the `PosterWalls` stack's Route 53 hosted zone, delegated from the `chrisbridewell.dev` zone by NS records. Dev's `dev.` and `api.dev.` records sit in the same hosted zone. Search Console covers the site through the `chrisbridewell.dev` property ([Search Console](https://search.google.com/search-console?resource_id=sc-domain:chrisbridewell.dev)).
 - **Listing and policy drafts**: `docs/play-store/poster-walls-editor.md` in chrisbridewell-app-monetization.

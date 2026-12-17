@@ -3,23 +3,28 @@
 Every AWS resource this project uses, as [CDK](https://docs.aws.amazon.com/cdk/)
 v2 in TypeScript. Nothing is created by hand in the console.
 
-Everything lives in **one stack in `us-east-1`**. CloudFront requires its
-certificate in us-east-1 regardless of where the rest of the stack sits, so
-putting it all there avoids a second stack and cross-region references.
+Each environment is **one stack in `us-east-1`**: `PosterWalls` for
+production and `PosterWallsDev` for dev, both built by `MainStack` from an
+`AppEnvironment` in `lib/environments.ts`. CloudFront requires its certificate
+in us-east-1 regardless of where the rest of the stack sits, so putting it all
+there avoids cross-region references.
 
 ## Layout
 
 ```
 bin/app.ts              entrypoint; instantiates the stacks
 lib/
-  main-stack.ts         composes the constructs below
+  main-stack.ts         composes the constructs below for one environment
+  environments.ts       production and dev settings and limits
   bootstrap-stack.ts    GitHub OIDC provider + deploy role
-  tags.ts               project/environment tags applied by both stacks
+  tags.ts               project/environment tags applied by every stack
   constructs/
     data.ts             DynamoDB table
     api.ts              Lambda + API Gateway HTTP API
-    web.ts              S3 buckets + CloudFront
-    auth.ts             Cognito user pool and client
+    web.ts              S3 buckets + CloudFront (+ WAF in production)
+    account-purge.ts    account data purge (production) or deletion (dev)
+    dev-user-pool.ts    dev's own Cognito user pool, client and groups
+    alarms.ts           production alarms and their SNS topic
 test/                   synth assertions
 ```
 
@@ -27,7 +32,8 @@ test/                   synth assertions
 
 | Stack | Deployed by | Contains |
 |---|---|---|
-| `PosterWalls` | GitHub Actions on push to `main` | the application |
+| `PosterWalls` | the Deploy workflow, run by hand with `prd` or `both` | production, and the `poster-editor.chrisbridewell.dev` hosted zone |
+| `PosterWallsDev` | the Deploy workflow, run by hand with `dev` or `both` | dev, with its records in production's hosted zone |
 | `PosterWallsBootstrap` | by hand, once, from a local admin identity | the GitHub OIDC provider and the deploy role |
 
 `PosterWallsBootstrap` is deployed by hand, once. GitHub Actions cannot
@@ -42,7 +48,7 @@ every synthesized resource and fails if one is missing any of them.
 | Tag | Value | Why |
 |---|---|---|
 | `project` | `poster-walls-editor` | The account is shared with wedding-website. This is the only thing separating the two in the console and in Cost Explorer. |
-| `environment` | `prd` | There are no lower environments; `main` deploys straight to production. The tag exists so filters written today survive a staging stack appearing later. |
+| `environment` | `prd` or `dev` | Which environment a resource belongs to. The bootstrap stack is `prd`. |
 | `component` | `data`, `api`, `auth`, `web`, `media`, `dns`, `ci-cd` | Which part of the system a resource belongs to. |
 
 `media` is the images bucket only, overriding the `web` its construct applies.
@@ -51,7 +57,7 @@ cannot be rebuilt from a `git push` — worth separating from the build-output
 bucket in cost reports and in any "what is safe to delete" audit. The override
 passes an explicit `priority: 200` so it does not depend on aspect visit order.
 
-`applyStandardTags(this)` is called from each stack's **constructor**, not once
+`applyStandardTags(this, environment)` is called from each stack's **constructor**, not once
 on the `App` in `bin/app.ts`. Both propagate identically at deploy time, but the
 test suite builds its own `App`, so app-level tags would be invisible to exactly
 the assertions meant to protect them.
@@ -76,7 +82,8 @@ replica rather than at the top level.
 ```bash
 npx cdk synth --quiet     # generate templates; no AWS access needed
 npx cdk diff              # compare against what is deployed
-npx cdk deploy PosterWalls --require-approval never
+npx cdk deploy PosterWalls --require-approval never      # production
+npx cdk deploy PosterWallsDev --require-approval never   # dev; production must exist first
 ```
 
 `cdk.out/` is generated and git-ignored.
@@ -93,8 +100,11 @@ checking them. Run `npm run typecheck` from the repo root.
 
 ## Notes
 
-- The custom domain is behind a config flag and currently **off**. The app is
-  served from the CloudFront URL until DNS is delegated.
+- The custom domain is behind the `useCustomDomain` flag, which is on for both
+  stacks.
+- Production writes its hosted zone's id to SSM `/poster-walls-editor/dns/hosted-zone-id`;
+  the dev stack reads it at deploy time to add its records and validate its
+  certificate in that zone.
 - The construct id for the API's default integration must not be `Default` —
   `constructs` strips path components with that name when hashing logical IDs,
   which collides with the HttpApi's own default route and breaks synth.
@@ -110,8 +120,9 @@ checking them. Run `npm run typecheck` from the repo root.
   would make CloudFormation try to CREATE it and fail with "already exists".
   Leaving the name unset lets CloudFormation generate a fresh, non-colliding
   name; the old group is simply orphaned (stops getting new log entries).
-- Poster images use `RemovalPolicy.RETAIN`; deleting them would break saved
-  arrangements and any share link already handed out.
+- Production's poster images and table use `RemovalPolicy.RETAIN`; deleting
+  them would break saved arrangements and any share link already handed out.
+  Dev's are `DESTROY`, so deleting `PosterWallsDev` removes its data too.
 - GitHub's OIDC `sub` claim uses immutable numeric IDs, not plain names:
   `repo:<owner>@<ownerId>/<repo>@<repoId>:ref:...`. The trust policy is pinned
   to `githubOwnerId`/`githubRepoId` for this reason — matching only the plain

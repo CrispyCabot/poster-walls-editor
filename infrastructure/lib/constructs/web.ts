@@ -11,6 +11,12 @@ export const IMAGE_REQUESTS_PER_5_MIN = 500;
 
 export interface WebConstructProps {
   /**
+   * Production keeps uploads through a stack delete and rate-limits image
+   * requests with WAF (about $6 a month). Dev's uploads are disposable, it
+   * skips WAF, and it asks search engines not to index it.
+   */
+  readonly isProduction: boolean;
+  /**
    * Serve the SPA from a custom domain. Omitted until DNS is delegated —
    * CloudFront will not accept an alias without a validated certificate, and
    * the certificate cannot validate until the zone answers.
@@ -24,7 +30,7 @@ export class WebConstruct extends Construct {
   readonly imagesBucket: s3.Bucket;
   readonly distribution: cloudfront.Distribution;
 
-  constructor(scope: Construct, id: string, props: WebConstructProps = {}) {
+  constructor(scope: Construct, id: string, props: WebConstructProps) {
     super(scope, id);
 
     // Default for everything here: the build-output bucket and the
@@ -46,11 +52,13 @@ export class WebConstruct extends Construct {
       autoDeleteObjects: true,
     });
 
-    // Poster images. Retained because deleting them would break saved
-    // arrangements and any share link already handed out.
+    // Poster images. Retained in production because deleting them would break
+    // saved arrangements and any share link already handed out.
     this.imagesBucket = new s3.Bucket(this, 'ImagesBucket', {
       ...bucketDefaults,
-      removalPolicy: RemovalPolicy.RETAIN,
+      ...(props.isProduction
+        ? { removalPolicy: RemovalPolicy.RETAIN }
+        : { removalPolicy: RemovalPolicy.DESTROY, autoDeleteObjects: true }),
       versioned: true,
       cors: [{
         allowedMethods: [s3.HttpMethods.POST],
@@ -91,8 +99,61 @@ export class WebConstruct extends Construct {
           }
         : {};
 
+    const noIndex = props.isProduction ? {} : { responseHeadersPolicy: this.noIndexHeaders() };
+
+    this.distribution = new cloudfront.Distribution(this, 'Distribution', {
+      ...customDomain,
+      ...(props.isProduction ? { webAclId: this.imageRateLimit().attrArn } : {}),
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+      defaultRootObject: 'index.html',
+      defaultBehavior: {
+        origin: origins.S3BucketOrigin.withOriginAccessControl(this.webBucket as s3.IBucket),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        ...noIndex,
+      },
+      additionalBehaviors: {
+        '/i/*': {
+          // No originPath. CloudFront does NOT strip the matched pattern before
+          // hitting the origin, so `/i/x.jpg` requests the key `i/x.jpg` and
+          // objects are stored under `i/` to match. An earlier `originPath` of
+          // `/uploads` asked S3 for `uploads/i/x.jpg`, which 404'd — and the
+          // SPA error-rewrite below turned that into index.html with a 200, so
+          // images silently rendered as blank frames.
+          //
+          // The `as s3.IBucket` is not redundant: under
+          // `exactOptionalPropertyTypes`, `Bucket.isWebsite` is
+          // `boolean | undefined` while `IBucket` declares plain `boolean`, so
+          // the assignment fails without it.
+          origin: origins.S3BucketOrigin.withOriginAccessControl(
+            this.imagesBucket as s3.IBucket,
+          ),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+          ...noIndex,
+        },
+      },
+      // The SPA owns routing, so unknown paths must return index.html rather
+      // than S3's 403/404.
+      errorResponses: [
+        {
+          httpStatus: 403,
+          responseHttpStatus: 200,
+          responsePagePath: '/index.html',
+          ttl: Duration.minutes(5),
+        },
+        {
+          httpStatus: 404,
+          responseHttpStatus: 200,
+          responsePagePath: '/index.html',
+          ttl: Duration.minutes(5),
+        },
+      ],
+    });
+  }
+
+  private imageRateLimit(): wafv2.CfnWebACL {
     // CLOUDFRONT-scoped, so the stack must stay in us-east-1 (it already does for the certificate).
-    const imageRateLimit = new wafv2.CfnWebACL(this, 'ImageRateLimit', {
+    return new wafv2.CfnWebACL(this, 'ImageRateLimit', {
       name: 'poster-walls-editor-image-rate-limit',
       scope: 'CLOUDFRONT',
       defaultAction: { allow: {} },
@@ -127,52 +188,13 @@ export class WebConstruct extends Construct {
         },
       }],
     });
+  }
 
-    this.distribution = new cloudfront.Distribution(this, 'Distribution', {
-      ...customDomain,
-      webAclId: imageRateLimit.attrArn,
-      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
-      defaultRootObject: 'index.html',
-      defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(this.webBucket as s3.IBucket),
-        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+  private noIndexHeaders(): cloudfront.ResponseHeadersPolicy {
+    return new cloudfront.ResponseHeadersPolicy(this, 'NoIndexHeaders', {
+      customHeadersBehavior: {
+        customHeaders: [{ header: 'X-Robots-Tag', value: 'noindex, nofollow', override: true }],
       },
-      additionalBehaviors: {
-        '/i/*': {
-          // No originPath. CloudFront does NOT strip the matched pattern before
-          // hitting the origin, so `/i/x.jpg` requests the key `i/x.jpg` and
-          // objects are stored under `i/` to match. An earlier `originPath` of
-          // `/uploads` asked S3 for `uploads/i/x.jpg`, which 404'd — and the
-          // SPA error-rewrite below turned that into index.html with a 200, so
-          // images silently rendered as blank frames.
-          //
-          // The `as s3.IBucket` is not redundant: under
-          // `exactOptionalPropertyTypes`, `Bucket.isWebsite` is
-          // `boolean | undefined` while `IBucket` declares plain `boolean`, so
-          // the assignment fails without it.
-          origin: origins.S3BucketOrigin.withOriginAccessControl(
-            this.imagesBucket as s3.IBucket,
-          ),
-          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-          cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
-        },
-      },
-      // The SPA owns routing, so unknown paths must return index.html rather
-      // than S3's 403/404.
-      errorResponses: [
-        {
-          httpStatus: 403,
-          responseHttpStatus: 200,
-          responsePagePath: '/index.html',
-          ttl: Duration.minutes(5),
-        },
-        {
-          httpStatus: 404,
-          responseHttpStatus: 200,
-          responsePagePath: '/index.html',
-          ttl: Duration.minutes(5),
-        },
-      ],
     });
   }
 }

@@ -2,10 +2,11 @@
 /**
  * Writes the local dev environment from the deployed stack's outputs.
  *
- * Local development runs against real AWS — the real Cognito pool and the real
- * DynamoDB table — so that auth and persistence behave exactly as they do in
- * production. This script is what stops those values from being copied by hand
- * and drifting.
+ * Local development runs against the deployed dev stack's real Cognito pool and
+ * DynamoDB table, so auth and persistence behave as they do when deployed
+ * without touching live data. Set STACK_NAME=PosterWalls to point at
+ * production instead. This script is what stops those values from being copied
+ * by hand and drifting.
  *
  * Produces two files, both git-ignored:
  *   .env.local          consumed by the local API server
@@ -14,7 +15,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-const STACK = process.env.STACK_NAME ?? 'PosterWalls';
+const STACK = process.env.STACK_NAME ?? 'PosterWallsDev';
 
 function outputs() {
   const raw = execFileSync(
@@ -80,4 +81,4 @@ writeFileSync(
 console.log('wrote .env.local and app/.env.local');
 console.log(`  api  -> http://localhost:${API_PORT}`);
 console.log(`  app  -> http://localhost:5173`);
-console.log(`  data -> ${o.TableName} (real table)`);
+console.log(`  data -> ${o.TableName} (${STACK})`);

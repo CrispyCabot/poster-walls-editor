@@ -1,12 +1,18 @@
 name: Deploy
+# Run by hand only: pick the branch under "Use workflow from" and the environment below.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy. "both" deploys dev first and stops before production if dev fails.
+        type: choice
+        options: [dev, prd, both]
+        default: dev
 
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+# The called workflow can only request what is granted here, and OIDC needs id-token.
+permissions:
+  id-token: write
+  contents: read
 
 jobs:
   verify:
@@ -24,87 +30,24 @@ jobs:
       - run: npx cdk synth --quiet
         working-directory: infrastructure
 
-  deploy:
+  dev:
     needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+    if: inputs.environment != 'prd'
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      github-environment: dev
+      stack-name: PosterWallsDev
+      parameter-prefix: /poster-walls-editor-dev
+      analytics: false
+    secrets: inherit
 
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-
-      # Phase 1 — infrastructure. The SPA build needs values that only exist
-      # after this completes.
-      # Kept out of the CloudFormation template; the API reads them at runtime.
-      - name: Store Paddle secrets
-        env:
-          PADDLE_API_KEY: ${{ secrets.PADDLE_API_KEY }}
-          PADDLE_WEBHOOK_SECRET: ${{ secrets.PADDLE_WEBHOOK_SECRET }}
-        run: |
-          store() {
-            [ -n "$2" ] || { echo "$1 not set; skipped."; return; }
-            current="$(aws ssm get-parameter --name "$1" --with-decryption --query Parameter.Value --output text 2>/dev/null || true)"
-            [ "$current" = "$2" ] || aws ssm put-parameter --name "$1" --type SecureString --overwrite --value "$2" > /dev/null
-          }
-          store /poster-walls-editor/paddle/api-key "$PADDLE_API_KEY"
-          store /poster-walls-editor/paddle/webhook-secret "$PADDLE_WEBHOOK_SECRET"
-
-      - name: Deploy infrastructure
-        run: npx cdk deploy PosterWalls --require-approval never
-        working-directory: infrastructure
-        env:
-          PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
-          PADDLE_PRO_PRODUCT_ID: ${{ vars.PADDLE_PRO_PRODUCT_ID }}
-
-      # Phase 2 — read outputs, build the SPA against them, publish.
-      - name: Read stack outputs
-        id: outputs
-        run: |
-          read_output() {
-            aws cloudformation describe-stacks --stack-name PosterWalls \
-              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
-          }
-          {
-            echo "api_url=$(read_output ApiUrl)"
-            echo "user_pool_id=$(read_output UserPoolId)"
-            echo "client_id=$(read_output UserPoolClientId)"
-            echo "web_bucket=$(read_output WebBucketName)"
-            echo "distribution_id=$(read_output DistributionId)"
-            echo "web_url=$(read_output WebUrl)"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Build SPA
-        run: npm run build --workspace @pwe/app
-        env:
-          VITE_API_URL: ${{ steps.outputs.outputs.api_url }}
-          VITE_USER_POOL_ID: ${{ steps.outputs.outputs.user_pool_id }}
-          VITE_USER_POOL_CLIENT_ID: ${{ steps.outputs.outputs.client_id }}
-          VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY || secrets.FIREBASE_WEB_API_KEY }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || secrets.FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.FIREBASE_WEB_APP_ID || secrets.FIREBASE_WEB_APP_ID }}
-          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.FIREBASE_MEASUREMENT_ID || secrets.FIREBASE_MEASUREMENT_ID }}
-          VITE_PADDLE_CHECKOUT: ${{ vars.PADDLE_CHECKOUT_ENABLED }}
-          VITE_PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
-          VITE_PADDLE_CLIENT_TOKEN: ${{ secrets.PADDLE_CLIENT_TOKEN }}
-          VITE_PADDLE_PRICE_MONTHLY: ${{ vars.PADDLE_PRICE_MONTHLY }}
-          VITE_PADDLE_PRICE_YEARLY: ${{ vars.PADDLE_PRICE_YEARLY }}
-
-      - name: Publish
-        run: |
-          aws s3 sync app/dist "s3://${{ steps.outputs.outputs.web_bucket }}" --delete
-          aws cloudfront create-invalidation \
-            --distribution-id "${{ steps.outputs.outputs.distribution_id }}" \
-            --paths '/*'
-
-      - name: Summary
-        run: echo "Deployed ${{ steps.outputs.outputs.web_url }}" >> "$GITHUB_STEP_SUMMARY"
+  prd:
+    needs: [verify, dev]
+    if: ${{ !cancelled() && inputs.environment != 'dev' && needs.verify.result == 'success' && needs.dev.result != 'failure' }}
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      github-environment: production
+      stack-name: PosterWalls
+      parameter-prefix: /poster-walls-editor
+      analytics: true
+    secrets: inherit

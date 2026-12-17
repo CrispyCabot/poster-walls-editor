@@ -11,12 +11,9 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { EnvironmentLimits } from '../EnvironmentLimits.js';
 
 const WASM_PACKAGES = ['@resvg/resvg-wasm'];
-
-export const API_RATE_LIMIT = 50;
-export const API_BURST_LIMIT = 100;
-export const API_RESERVED_CONCURRENCY = 10;
 
 // Native, so it is installed for the Lambda's platform rather than bundled.
 const SHARP_VERSION = (
@@ -35,6 +32,7 @@ export function apiAfterBundling(inputDir: string, outputDir: string): string[] 
 
 export interface ApiConstructProps {
   readonly table: dynamodb.TableV2;
+  readonly limits: EnvironmentLimits;
   /**
    * Serve the API from a custom domain. Omitted until DNS is delegated — the
    * certificate cannot validate until the zone answers.
@@ -77,7 +75,7 @@ export class ApiConstruct extends Construct {
       architecture: lambda.Architecture.ARM_64,
       memorySize: 1024,
       timeout: Duration.seconds(29),
-      reservedConcurrentExecutions: API_RESERVED_CONCURRENCY,
+      reservedConcurrentExecutions: props.limits.apiReservedConcurrency,
       logGroup,
       environment: {
         TABLE_NAME: props.table.tableName,
@@ -127,6 +125,9 @@ export class ApiConstruct extends Construct {
     });
 
     const stage = this.httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage;
-    stage.defaultRouteSettings = { throttlingRateLimit: API_RATE_LIMIT, throttlingBurstLimit: API_BURST_LIMIT };
+    stage.defaultRouteSettings = {
+      throttlingRateLimit: props.limits.apiRateLimit,
+      throttlingBurstLimit: props.limits.apiBurstLimit,
+    };
   }
 }

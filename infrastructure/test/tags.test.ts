@@ -3,7 +3,8 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { BootstrapStack } from '../lib/bootstrap-stack.js';
 import { MainStack } from '../lib/main-stack.js';
-import { ENVIRONMENT_TAG, PROJECT_TAG } from '../lib/tags.js';
+import { PRODUCTION } from '../lib/environments.js';
+import { PROJECT_TAG } from '../lib/tags.js';
 
 interface SynthResource {
   Type: string;
@@ -22,6 +23,7 @@ function synthMain(): Template {
     // resource types whose tags live under a non-standard property name.
     const stack = new MainStack(app, 'TestStack', {
       env: { account: '111111111111', region: 'us-east-1' },
+      environment: PRODUCTION,
       useCustomDomain: true,
     });
     cachedMain = Template.fromStack(stack);
@@ -102,7 +104,7 @@ describe.each([
 
     for (const [id, resource, tags] of resources) {
       expect(tags.project, `${resource.Type} ${id}`).toBe(PROJECT_TAG);
-      expect(tags.environment, `${resource.Type} ${id}`).toBe(ENVIRONMENT_TAG);
+      expect(tags.environment, `${resource.Type} ${id}`).toBe(PRODUCTION.name);
     }
   });
 
