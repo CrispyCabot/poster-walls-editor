@@ -12,13 +12,76 @@ Every push to `main` deploys `prd`. The owner also runs the **Deploy**
 workflow by hand to deploy any branch to `dev`, `prd` or `both`. A new
 hardcoded limit goes in `EnvironmentLimits` with a value for each environment.
 
-## Google Play and the privacy policy
+## Google Play
 
-The website is live and covered by the shared privacy policy at `https://chrisbridewell.dev/privacy` (`app/src/routes/Privacy.tsx` in CrispyCabot/chrisbridewell-home-website). A Play listing is planned as `dev.chrisbridewell.posterwallseditor` once the Android app exists, drafted in CrispyCabot/chrisbridewell-app-monetization `docs/play-store/poster-walls-editor.md`.
+The Android app is built for Google Play as `dev.chrisbridewell.posterwallseditor` (app name Poster Walls). Its Play Console entry has not been created yet; the listing draft is `docs/play-store/poster-walls-editor.md` in CrispyCabot/chrisbridewell-app-monetization. The Deploy workflow's `android` job releases every push to `main` to the `PLAY_TRACK` track (default `alpha`, closed testing) with status `completed` and `changesNotSentForReview: false`, so testers get each merge with no manual rollout. Until the entry exists and the shared Play service account has release access to it, that job's release step fails; nothing else waits on the job, so the site and API deploy are unaffected.
 
-When a change touches data collected or shared (new fields, uploads, analytics, third-party services), sign-in or account deletion, update the privacy policy in the same task. Once the app is on Play, also follow the Play upkeep rule in agent-rules: keep the Data safety answers, store listing, content rating, target audience and reviewer App access notes current, update the drafts in the monetization repo, and end the task by telling the owner exactly which Play Console field to change and the new value.
+Pro is not sold or advertised in the Android app. Google Play requires digital subscriptions sold inside a Play app to use Play Billing, which this app does not have, and forbids pointing users to another way to pay. Pro bought on the website still applies in the app, because the API decides the plan. `isNativeApp` (`app/src/platform.ts`, `Capacitor.isNativePlatform()`) gates every purchase path:
+
+- `paddleCheckoutConfig` returns null, so the Account page shows no Go Pro buttons.
+- `UpgradeHint` renders nothing, so Free plan limit notes have no upgrade link.
+- The Account page hides Manage billing and the "Pro is coming soon" note.
+- `/checkout` redirects to `/account` (in `main.tsx`).
+- The footer leaves out Pricing, and the Pricing page leaves out its Price row.
+
+Any new buy button, price, upgrade link or billing link must be hidden with `isNativeApp` too.
+
+The website and app are covered by the shared privacy policy at `https://chrisbridewell.dev/privacy` (`app/src/routes/Privacy.tsx` in CrispyCabot/chrisbridewell-home-website). Code changes can leave the Play Console entry out of date. When a change touches any of the following, update the matching items in the same task:
+
+- Data collected or shared (new fields, uploads, analytics, third-party services), Android permissions, sign-in or account deletion: the Data safety answers and the privacy policy.
+- Features, name, icon, look or anything shown in the screenshots: the store listing text, graphics and screenshots.
+- Content or who the app is for: the content rating questionnaire and target audience.
+- Anything behind sign-in that a Play reviewer must reach: the App access notes for the reviewer test account.
+- Paid features or purchases: the Play Billing rule above.
+
+Update the drafts in the monetization repo (`docs/play-store/poster-walls-editor.md`, `docs/play-store/privacy-policy.md`) too. The Play Console is only changed by hand, so end the task by telling the owner exactly which Console page and field to change and the new value, or that nothing in Play needs to change.
 
 Console links and which account owns each console are in the README's "Consoles and accounts" section and in `docs/accounts-and-consoles.md` in CrispyCabot/chrisbridewell-app-monetization. When a console ID, link, owning account or the app's Play status changes, update both. This repo is public, so it names the accounts only as the personal Google account and the Play developer account, never their addresses.
+
+## Android
+
+- `app/android` is a Capacitor 8 project serving the built SPA from
+  `https://localhost`. `app/capacitor.config.ts` holds the app ID and name.
+  Plugins: `@capacitor/filesystem` and `@capacitor/share`, both for printing.
+- `scripts/android.mjs` runs `vite build --mode android` (Vite reads
+  `app/.env.android.local`, written by `npm run dev:env`, or the same names
+  from the environment), `cap sync android`, then Gradle. It needs
+  `VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID` and
+  `VITE_IMAGE_BASE_URL`.
+- Images: the WebView's origin has no `/i/` route, so the build sets
+  `VITE_IMAGE_BASE_URL` to the stack's site URL (`WebUrl`). Images load as
+  plain `<img>`/`<image>` tags and need no CORS.
+- API: CORS answers `ANDROID_APP_ORIGIN` (`https://localhost`, in
+  `api/src/app.ts`) with itself and every other origin with `WEB_ORIGIN`, in
+  dev and prd, so local Android builds against dev work too. Uploads post to
+  S3, whose CORS already allows any origin.
+- Sign-in is `@chrisbridewell/auth`'s in-app SRP, with no redirect or callback
+  URL. Links to other hosts (legal pages, assistant setup links) open in the
+  system browser, which is Capacitor's default.
+- Print: WebViews ignore blob downloads, so in the app `downloadPdf` writes the
+  PDF to the cache directory and opens the share sheet (save to Files or Drive,
+  open in a PDF viewer, print). Dismissing the sheet is not an error.
+- Analytics: the Android build gets no Firebase values, so Google Analytics is
+  off and the usage-stats toggle is hidden in the app.
+- The deploy and CI builds get no Paddle values; `isNativeApp` keeps checkout
+  off regardless.
+- Signing: `app/android/app/build.gradle` signs debug builds with the keystore
+  at `ANDROID_KEYSTORE_PATH` (decoded from the shared `ANDROID_DEBUG_KEYSTORE`
+  secret; password `android`, alias `androiddebugkey`) and release builds with
+  `ANDROID_UPLOAD_KEYSTORE_PATH` (shared `ANDROID_UPLOAD_KEYSTORE`, alias
+  `upload`, password `ANDROID_UPLOAD_KEYSTORE_PASSWORD`; a throwaway key when
+  missing, and that bundle is never published). `versionCode` comes from
+  `ANDROID_VERSION_CODE`, run number times ten plus run attempt.
+  `scripts/verify-apk-signing.sh` and `scripts/verify-aab-signing.sh` fail the
+  run when the signer differs.
+- Workflows: `ci.yml`'s `android` job builds both with placeholder settings.
+  `deploy.yml`'s `android` job runs only for pushes to `main`, after the `prd`
+  job succeeds, using the outputs `deploy-environment.yml` exposes (`api_url`,
+  `user_pool_id`, `client_id`, `web_url`). It uploads the
+  `poster-walls-editor-android` APK and `poster-walls-editor-android-bundle`
+  artifacts, then releases with `r0adkll/upload-google-play@v1.1.5`, skipped
+  with a warning when `PLAY_SERVICE_ACCOUNT_JSON` is missing.
+- The launcher icon and splash screen are still Capacitor's defaults.
 
 ## Dimensions printout
 
@@ -162,7 +225,7 @@ notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
   change to `api/src/limits/plans.ts` must update them too.
 - Every note that says a Free plan limit was reached (walls, posters, uploaded
   images, projects, read-only projects, and API `limit_reached` errors) ends
-  with `UpgradeHint`, a link to `/account`. That page shows the Paddle checkout
+  with `UpgradeHint`, a link to `/account` (nothing in the Android app). That page shows the Paddle checkout
   when `paddleCheckoutConfig` is set, and otherwise says Pro is coming soon
   with a link to `/pricing`.
 - The pricing page and help page follow `paddleCheckoutConfig` like `/account`:

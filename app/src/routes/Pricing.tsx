@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router';
 import { useScreenView } from '../analytics.js';
 import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
 import { REFUNDS_URL } from '../components/legalLinks.js';
+import { isNativeApp } from '../platform.js';
 
 const ROWS: [feature: string, free: string, pro: string][] = [
   ['Price', '$0', '$4 a month, or $36 a year (3 months free)'],
@@ -44,7 +45,7 @@ export function Pricing() {
             </tr>
           </thead>
           <tbody>
-            {ROWS.map(([feature, free, pro]) => (
+            {ROWS.filter(([feature]) => !(isNativeApp && feature === 'Price')).map(([feature, free, pro]) => (
               <tr key={feature}>
                 <th scope="row">{feature}</th>
                 <td>{free}</td>

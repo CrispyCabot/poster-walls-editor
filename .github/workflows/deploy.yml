@@ -54,3 +54,98 @@ jobs:
       parameter-prefix: /poster-walls-editor
       analytics: true
     secrets: inherit
+
+  # Builds the Android app against prd once prd is live and releases it to Google Play.
+  # Nothing waits on this job, so a failure here never holds back the site or API deploy.
+  android:
+    needs: prd
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.prd.result == 'success' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-android-prd
+      cancel-in-progress: true
+    env:
+      VITE_API_URL: ${{ needs.prd.outputs.api_url }}
+      VITE_USER_POOL_ID: ${{ needs.prd.outputs.user_pool_id }}
+      VITE_USER_POOL_CLIENT_ID: ${{ needs.prd.outputs.client_id }}
+      VITE_IMAGE_BASE_URL: ${{ needs.prd.outputs.web_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Use the shared signing key
+        # The base64 keystore in the ANDROID_DEBUG_KEYSTORE secret, shared by every app so each APK updates the last.
+        if: ${{ env.ANDROID_DEBUG_KEYSTORE != '' }}
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$RUNNER_TEMP/android.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android.keystore" >> "$GITHUB_ENV"
+      - name: Set the version code
+        # Rises with every run and every re-run, so Play never sees the same code twice.
+        run: echo "ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
+      - run: npm run android:apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: poster-walls-editor-android
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Check the APK is signed with the shared key
+        run: scripts/verify-apk-signing.sh
+      - name: Use the Play upload key
+        # The base64 keystore in the ANDROID_UPLOAD_KEYSTORE secret. Without it, a throwaway key
+        # still proves the signed bundle builds, and that bundle is never published.
+        env:
+          ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD || 'throwaway' }}
+        run: |
+          keystore="$RUNNER_TEMP/upload.keystore"
+          if [ -n "$ANDROID_UPLOAD_KEYSTORE" ]; then
+            printf '%s' "$ANDROID_UPLOAD_KEYSTORE" | base64 -d > "$keystore"
+          else
+            echo "::warning::The ANDROID_UPLOAD_KEYSTORE secret is not set, so the Play bundle is signed with a throwaway key and not published."
+            keytool -genkeypair -keystore "$keystore" -storetype PKCS12 -alias upload -keyalg RSA -keysize 2048 \
+              -validity 1 -storepass "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" -dname CN=throwaway
+            echo "ANDROID_UPLOAD_KEY_THROWAWAY=true" >> "$GITHUB_ENV"
+          fi
+          echo "ANDROID_UPLOAD_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+      - name: Build the Play bundle
+        working-directory: app/android
+        run: ./gradlew bundleRelease
+        env:
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD || 'throwaway' }}
+      - name: Check the bundle is signed with the upload key
+        run: scripts/verify-aab-signing.sh
+        env:
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD || 'throwaway' }}
+      - if: env.ANDROID_UPLOAD_KEY_THROWAWAY != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: poster-walls-editor-android-bundle
+          path: app/android/app/build/outputs/bundle/release/app-release.aab
+      - name: Check for the Play service account
+        if: env.ANDROID_UPLOAD_KEY_THROWAWAY != 'true'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "PLAY_RELEASE=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::The PLAY_SERVICE_ACCOUNT_JSON secret is not set, so this bundle was not released to Google Play."
+          fi
+      - name: Release to Google Play
+        if: env.PLAY_RELEASE == 'true'
+        uses: r0adkll/upload-google-play@v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: dev.chrisbridewell.posterwallseditor
+          releaseFiles: app/android/app/build/outputs/bundle/release/app-release.aab
+          tracks: ${{ vars.PLAY_TRACK || 'alpha' }}
+          status: completed
+          changesNotSentForReview: false

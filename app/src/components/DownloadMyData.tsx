@@ -16,7 +16,7 @@ export function DownloadMyData() {
     setState('downloading');
     try {
       const { blob, filename } = await fetchAccountExport(accessToken);
-      saveBlob(blob, filename);
+      await saveBlob(blob, filename);
       setState('idle');
     } catch (err) {
       setMessage(err instanceof ApiError && err.code !== 'request_failed' ? err.message : FAILED);

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Poster Walls</string>
+    <string name="title_activity_main">Poster Walls</string>
+    <string name="package_name">dev.chrisbridewell.posterwallseditor</string>
+    <string name="custom_url_scheme">dev.chrisbridewell.posterwallseditor</string>
+</resources>
