@@ -23,8 +23,10 @@ export const PLAN_LIMITS: Record<Plan, Limits> = {
   },
 };
 
+export const ADMIN_GROUP = 'admin';
+
 /** Shared Cognito groups (chrisbridewell-infrastructure) whose members get Pro in every app. */
-export const PRO_GROUPS = ['pro', 'admin'];
+export const PRO_GROUPS = ['pro', ADMIN_GROUP];
 
 export const IMAGE_MAX_EDGE_PX = 2400;
 

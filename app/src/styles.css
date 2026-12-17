@@ -1165,6 +1165,18 @@ button:disabled {
   align-items: center;
 }
 
+.reportline {
+  margin-top: 32px;
+}
+
+.reportline a {
+  color: var(--text-soft);
+}
+
+.reportline a:hover {
+  color: var(--accent);
+}
+
 /* Stays in reach while the sidebar scrolls, on phones as well as desktop. */
 .editbar {
   position: sticky;

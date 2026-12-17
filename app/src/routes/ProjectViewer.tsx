@@ -4,6 +4,8 @@ import { Link } from 'react-router';
 import { useScreenView } from '../analytics.js';
 import type { ProjectView } from '../api/queries.js';
 import { PrintDialog } from '../components/PrintDialog.js';
+import { ReportProjectLink } from '../components/ReportProjectLink.js';
+import { UnpublishProject } from '../components/UnpublishProject.js';
 import { WallCanvas } from '../components/WallCanvas.js';
 import type { OwnerViewActions } from './OwnerViewActions.js';
 
@@ -42,7 +44,10 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
           </span>
         </div>
         {owner === undefined ? (
-          <Link to="/">Browse more walls →</Link>
+          <div className="pagehead__actions">
+            {view.canUnpublish && <UnpublishProject projectId={view.project.id} projectName={view.project.name} />}
+            <Link to="/">Browse more walls →</Link>
+          </div>
         ) : (
           <div className="pagehead__actions">
             <button
@@ -66,6 +71,11 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
           </div>
         )}
       </div>
+      {owner === undefined && view.project.visibility === 'private' && (
+        <p className="notice" role="status">
+          Unpublished. This project is private now and no longer shows in public browse.
+        </p>
+      )}
       {owner?.editBlockedReason !== undefined && (
         <p className="notice" role="status">{owner.editBlockedReason}</p>
       )}
@@ -153,6 +163,9 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
             </>
           )}
         </>
+      )}
+      {owner === undefined && view.project.visibility === 'public' && (
+        <ReportProjectLink projectId={view.project.id} projectName={view.project.name} />
       )}
     </div>
   );
