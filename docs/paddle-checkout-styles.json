@@ -50,7 +50,8 @@
         "checkbox": { "background_color": "#0A0A0B" }
       },
       "labels": { "color": "#8F8D8A" },
-      "links": { "color": "#C1121F", "color_hover": "#E01427" }
+      "links": { "color": "#FF4D57", "color_hover": "#FF7A82" },
+      "notifications": { "container": { "background_color": "#1A1A1D", "border_color": "#45454B" } }
     },
     "light": {
       "buttons": {
