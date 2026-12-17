@@ -45,9 +45,26 @@ jobs:
 
       # Phase 1 — infrastructure. The SPA build needs values that only exist
       # after this completes.
+      # Kept out of the CloudFormation template; the API reads them at runtime.
+      - name: Store Paddle secrets
+        env:
+          PADDLE_API_KEY: ${{ secrets.PADDLE_API_KEY }}
+          PADDLE_WEBHOOK_SECRET: ${{ secrets.PADDLE_WEBHOOK_SECRET }}
+        run: |
+          store() {
+            [ -n "$2" ] || { echo "$1 not set; skipped."; return; }
+            current="$(aws ssm get-parameter --name "$1" --with-decryption --query Parameter.Value --output text 2>/dev/null || true)"
+            [ "$current" = "$2" ] || aws ssm put-parameter --name "$1" --type SecureString --overwrite --value "$2" > /dev/null
+          }
+          store /poster-walls-editor/paddle/api-key "$PADDLE_API_KEY"
+          store /poster-walls-editor/paddle/webhook-secret "$PADDLE_WEBHOOK_SECRET"
+
       - name: Deploy infrastructure
         run: npx cdk deploy PosterWalls --require-approval never
         working-directory: infrastructure
+        env:
+          PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
+          PADDLE_PRO_PRODUCT_ID: ${{ vars.PADDLE_PRO_PRODUCT_ID }}
 
       # Phase 2 — read outputs, build the SPA against them, publish.
       - name: Read stack outputs
@@ -76,6 +93,11 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || secrets.FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.FIREBASE_WEB_APP_ID || secrets.FIREBASE_WEB_APP_ID }}
           VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.FIREBASE_MEASUREMENT_ID || secrets.FIREBASE_MEASUREMENT_ID }}
+          VITE_PADDLE_CHECKOUT: ${{ vars.PADDLE_CHECKOUT_ENABLED }}
+          VITE_PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
+          VITE_PADDLE_CLIENT_TOKEN: ${{ secrets.PADDLE_CLIENT_TOKEN }}
+          VITE_PADDLE_PRICE_MONTHLY: ${{ vars.PADDLE_PRICE_MONTHLY }}
+          VITE_PADDLE_PRICE_YEARLY: ${{ vars.PADDLE_PRICE_YEARLY }}
 
       - name: Publish
         run: |

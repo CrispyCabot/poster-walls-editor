@@ -8,6 +8,9 @@ import {
   type TokenVerifier,
 } from './auth.js';
 import { type RequestAccountDeletion, requestAccountDeletion } from './account/requestAccountDeletion.js';
+import type { BillingDeps } from './billing/BillingDeps.js';
+import { dynamoBillingDb } from './billing/dynamoBillingDb.js';
+import { paddleSettings, ssmPaddleSecrets } from './billing/paddleConfig.js';
 import { errorHandler, notFound } from './errors.js';
 import { requestBodyLimit } from './requestBodyLimit.js';
 import type { ImageStore } from './images/ImageStore.js';
@@ -20,6 +23,7 @@ import { registerMcpRoutes } from './mcp/routes.js';
 import { type ImageFetcher, cloudFrontImageFetcher } from './mcp/snapshot.js';
 import { type ProjectDb, defaultProjectDb, registerProjectRoutes } from './routes/projects.js';
 import { registerAccountRoutes } from './routes/account.js';
+import { registerBillingRoutes } from './routes/billing.js';
 import { registerCopyRoutes } from './routes/copy.js';
 import { registerImageRoutes } from './routes/images.js';
 import { type BrowseDb, defaultBrowseDb, registerBrowseRoutes } from './routes/browse.js';
@@ -38,6 +42,7 @@ export interface AppDeps {
   imageStore?: ImageStore;
   oauthFetch?: FetchLike;
   requestAccountDeletion?: RequestAccountDeletion;
+  billing?: Partial<BillingDeps>;
   fetchImage?: ImageFetcher;
 }
 
@@ -86,7 +91,16 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
     deps.browseDb ?? defaultBrowseDb,
     deps.fetchImage ?? ((key) => cloudFrontImageFetcher(process.env.IMAGE_BASE_URL)(key)),
   );
-  registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion);
+  const billing: BillingDeps = {
+    db: dynamoBillingDb,
+    secrets: ssmPaddleSecrets(),
+    settings: paddleSettings(),
+    fetch,
+    now: () => new Date(),
+    ...deps.billing,
+  };
+  registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion, billing);
+  registerBillingRoutes(app, requireAuth, billing);
   registerProjectRoutes(app, requireAuth, projectDb, guard);
   const wallDb = deps.wallDb ?? defaultWallDb;
   registerWallRoutes(app, requireAuth, wallDb, guard);

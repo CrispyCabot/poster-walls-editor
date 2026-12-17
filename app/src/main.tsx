@@ -6,6 +6,7 @@ import '@chrisbridewell/agent-connect/styles.css';
 import '@chrisbridewell/auth/styles.css';
 import './styles.css';
 import { startAnalytics } from './analytics.js';
+import { Checkout } from './routes/Checkout.js';
 import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
@@ -58,6 +59,7 @@ createRoot(root).render(
                 </RequireAuth>
               }
             />
+            <Route path="/checkout" element={<Checkout />} />
             <Route
               path="/projects"
               element={
