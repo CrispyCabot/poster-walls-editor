@@ -144,29 +144,33 @@ export async function loadProject(
   const meta = items.find((i) => i.SK === META);
   if (meta === undefined || meta.ownerId !== ownerId) return null;
 
-  const walls: Wall[] = items
-    .filter((i) => String(i.SK).startsWith(WALL_SK_PREFIX))
-    .map((i) => ({
-      id: String(i.id),
-      name: String(i.name),
-      widthIn: Number(i.widthIn),
-      heightIn: Number(i.heightIn),
-      obstructions: (i.obstructions ?? []) as Wall['obstructions'],
-      // Walls written before wall colour existed have no stored value.
-      backgroundColor: String(i.backgroundColor ?? '#FFFFFF'),
-    }));
-
   return {
-    project: {
-      id: String(meta.id),
-      ownerId: String(meta.ownerId),
-      name: String(meta.name),
-      visibility: meta.visibility as Visibility,
-      version: Number(meta.version),
-      createdAt: String(meta.createdAt),
-      updatedAt: String(meta.updatedAt),
-    },
-    walls,
+    project: toProjectRecord(meta),
+    walls: items.filter((i) => String(i.SK).startsWith(WALL_SK_PREFIX)).map(toWall),
+  };
+}
+
+export function toProjectRecord(meta: Record<string, unknown>): ProjectRecord {
+  return {
+    id: String(meta.id),
+    ownerId: String(meta.ownerId),
+    name: String(meta.name),
+    visibility: meta.visibility as Visibility,
+    version: Number(meta.version),
+    createdAt: String(meta.createdAt),
+    updatedAt: String(meta.updatedAt),
+  };
+}
+
+export function toWall(item: Record<string, unknown>): Wall {
+  return {
+    id: String(item.id),
+    name: String(item.name),
+    widthIn: Number(item.widthIn),
+    heightIn: Number(item.heightIn),
+    obstructions: (item.obstructions ?? []) as Wall['obstructions'],
+    // Walls written before wall colour existed have no stored value.
+    backgroundColor: String(item.backgroundColor ?? '#FFFFFF'),
   };
 }
 

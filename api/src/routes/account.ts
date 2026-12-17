@@ -20,7 +20,7 @@ async function cancelLiveSubscription(sub: string, billing: BillingDeps): Promis
 const DELETION_FAILED =
   "Your account couldn't be deleted right now. Nothing was removed from your sign-in; try again in a few minutes.";
 
-function isConnectorToken(user: AuthedUser): boolean {
+export function isConnectorToken(user: AuthedUser): boolean {
   const connectorClientId = process.env.MCP_CLIENT_ID;
   return connectorClientId !== undefined && connectorClientId !== '' && user.clientId === connectorClientId;
 }

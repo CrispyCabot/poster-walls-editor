@@ -79,6 +79,8 @@ export class ApiConstruct extends Construct {
       logGroup,
       environment: {
         TABLE_NAME: props.table.tableName,
+        EXPORT_MAX_PROJECTS: String(props.limits.exportMaxProjects),
+        EXPORT_MAX_BYTES: String(props.limits.exportMaxBytes),
         NODE_OPTIONS: '--enable-source-maps',
       },
       bundling: {

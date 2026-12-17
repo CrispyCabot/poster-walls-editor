@@ -266,6 +266,17 @@ describe('cost and abuse guards', () => {
     });
   });
 
+  it('passes the data export limits to the API', () => {
+    synth().hasResourceProperties('AWS::Lambda::Function', {
+      Environment: {
+        Variables: Match.objectLike({
+          EXPORT_MAX_PROJECTS: String(PRODUCTION.limits.exportMaxProjects),
+          EXPORT_MAX_BYTES: String(PRODUCTION.limits.exportMaxBytes),
+        }),
+      },
+    });
+  });
+
   it('serves from the cheapest CloudFront price class', () => {
     synth().hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: Match.objectLike({ PriceClass: 'PriceClass_100' }),

@@ -81,8 +81,8 @@ export function Help() {
       <h2>Your data</h2>
       <ul>
         <li>
-          <strong>Export</strong>: print or save the dimensions sheet as a PDF. For a full copy of your projects,
-          email support and ask for one.
+          <strong>Export</strong>: print or save the dimensions sheet as a PDF. For a full copy of your account
+          and projects, use Download my data on the <Link to="/account">Account page</Link>.
         </li>
         <li>
           <strong>Delete your account</strong>: Account page, Delete account, or the{' '}

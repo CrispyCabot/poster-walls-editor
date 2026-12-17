@@ -161,13 +161,15 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 
 Production and dev values are in `infrastructure/lib/environments.ts`. The
 numbers below are production's; dev allows 5 requests a second (burst 10), 2
-API Lambda copies, 100 read and 50 write units, and 1 account deletion at a
-time. The kill switch covers dev too.
+API Lambda copies, 100 read and 50 write units, 1 account deletion at a
+time, and exports of at most 25 projects. The kill switch covers dev too.
 
 - API Gateway throttles to 50 requests a second (burst 100) across the API.
 - The API Lambda has reserved concurrency of 10 (`apiReservedConcurrency`), so
   it never runs more than 10 copies at once. The account kill switch sets it
   to 0 and restores it.
+- `GET /account/export` refuses accounts with more than 100 projects
+  (`exportMaxProjects`) and exports over 4 MB (`exportMaxBytes`).
 - Request bodies over 256 KB get 413 `payload_too_large`
   (`MAX_REQUEST_BODY_BYTES` in `api/src/requestBodyLimit.ts`). A wall's 500
   placements are about 45 KB; a Move to new project copy of a large Pro
@@ -227,6 +229,18 @@ missing.
 
 Under construction. The foundation — monorepo, AWS infrastructure, and login —
 is being built first; the wall editor comes after.
+
+## Data export
+
+The Account page's "Download my data" button saves a JSON file
+(`poster-walls-export-YYYY-MM-DD.json`) from `GET /account/export`: the
+account (email, Cognito sub, plan, limits, usage, subscription status), every
+uploaded image's URL, and every project the user owns with its walls,
+obstructions, placements and posters. Images are links to `/i/...`, not file
+contents. Connector tokens get 403. Accounts over `exportMaxProjects` projects
+(100 in production, 25 in dev) or exports over `exportMaxBytes` (4 MB, under
+Lambda's 6 MB response limit) get 413 `export_too_large` and are handled by
+support. Details are in CLAUDE.md.
 
 ## Account deletion
 

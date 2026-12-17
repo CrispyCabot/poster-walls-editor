@@ -10,6 +10,7 @@ import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
 import { GoPro } from '../billing/GoPro.js';
 import { AccountDataSummary } from '../components/AccountDataSummary.js';
 import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
+import { DownloadMyData } from '../components/DownloadMyData.js';
 
 export function Account() {
   const account = useAccount();
@@ -46,6 +47,8 @@ export function Account() {
       </section>
 
       <AiAssistantPanel />
+
+      <DownloadMyData />
 
       <section className="dangerzone" aria-labelledby="danger-zone-title">
         <h2 id="danger-zone-title">Danger zone</h2>

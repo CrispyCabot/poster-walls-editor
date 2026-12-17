@@ -4,9 +4,10 @@ import {
   S3Client,
   type ObjectIdentifier,
 } from '@aws-sdk/client-s3';
-import { BatchWriteCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { META, POSTER_SK_PREFIX, PROJECT_SK_PREFIX, projectPk, userPk } from '@pwe/shared';
 import { docClient, tableName } from '../db/client.js';
+import { queryPartition } from '../db/queryPartition.js';
 import { imageFile } from '../limits/guard.js';
 import type { PurgeSummary } from './PurgeSummary.js';
 
@@ -23,24 +24,6 @@ function bucket(): string {
   const name = process.env.IMAGES_BUCKET;
   if (name === undefined || name === '') throw new Error('IMAGES_BUCKET is not set');
   return name;
-}
-
-async function queryPartition(pk: string): Promise<Item[]> {
-  const items: Item[] = [];
-  let start: Item | undefined;
-  do {
-    const page = await docClient().send(
-      new QueryCommand({
-        TableName: tableName(),
-        KeyConditionExpression: 'PK = :pk',
-        ExpressionAttributeValues: { ':pk': pk },
-        ...(start === undefined ? {} : { ExclusiveStartKey: start }),
-      }),
-    );
-    items.push(...(page.Items ?? []));
-    start = page.LastEvaluatedKey;
-  } while (start !== undefined);
-  return items;
 }
 
 async function deleteItems(items: Item[]): Promise<void> {

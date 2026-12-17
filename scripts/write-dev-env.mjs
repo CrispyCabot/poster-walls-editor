@@ -59,6 +59,8 @@ writeFileSync(
     `USER_POOL_CLIENT_ID=${o.UserPoolClientId}`,
     `IMAGES_BUCKET=${o.ImagesBucketName}`,
     `IMAGE_BASE_URL=${o.WebUrl}`,
+    `EXPORT_MAX_PROJECTS=${o.ExportMaxProjects}`,
+    `EXPORT_MAX_BYTES=${o.ExportMaxBytes}`,
     `PORT=${API_PORT}`,
     '',
   ].join('\n'),

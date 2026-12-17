@@ -207,6 +207,8 @@ export class MainStack extends Stack {
     new CfnOutput(this, 'DistributionId', { value: web.distribution.distributionId });
     new CfnOutput(this, 'UserPoolId', { value: auth.userPool.userPoolId });
     new CfnOutput(this, 'UserPoolClientId', { value: auth.webClientId });
+    new CfnOutput(this, 'ExportMaxProjects', { value: String(environment.limits.exportMaxProjects) });
+    new CfnOutput(this, 'ExportMaxBytes', { value: String(environment.limits.exportMaxBytes) });
     new CfnOutput(this, 'McpConnectorUrl', { value: `${apiUrl}/mcp` });
     new CfnOutput(this, 'CognitoDomain', { value: cognitoDomain });
     new CfnOutput(this, 'CustomDomainEnabled', {

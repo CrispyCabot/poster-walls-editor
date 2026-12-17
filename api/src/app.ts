@@ -7,11 +7,15 @@ import {
   createOptionalAuthMiddleware,
   type TokenVerifier,
 } from './auth.js';
+import { lookupEmail } from './account/lookupEmail.js';
 import { type RequestAccountDeletion, requestAccountDeletion } from './account/requestAccountDeletion.js';
 import type { BillingDeps } from './billing/BillingDeps.js';
 import { dynamoBillingDb } from './billing/dynamoBillingDb.js';
 import { paddleSettings, ssmPaddleSecrets } from './billing/paddleConfig.js';
+import { loadProjectContents } from './db/loadProjectContents.js';
 import { errorHandler, notFound } from './errors.js';
+import type { ExportDeps } from './export/ExportDeps.js';
+import { readExportSettings } from './export/readExportSettings.js';
 import { requestBodyLimit } from './requestBodyLimit.js';
 import type { ImageStore } from './images/ImageStore.js';
 import { s3ImageStore } from './images/s3Store.js';
@@ -25,6 +29,7 @@ import { type ProjectDb, defaultProjectDb, registerProjectRoutes } from './route
 import { registerAccountRoutes } from './routes/account.js';
 import { registerBillingRoutes } from './routes/billing.js';
 import { registerCopyRoutes } from './routes/copy.js';
+import { registerExportRoutes } from './routes/export.js';
 import { registerImageRoutes } from './routes/images.js';
 import { type BrowseDb, defaultBrowseDb, registerBrowseRoutes } from './routes/browse.js';
 import { type PosterDb, defaultPosterDb, registerPosterRoutes } from './routes/posters.js';
@@ -43,6 +48,7 @@ export interface AppDeps {
   oauthFetch?: FetchLike;
   requestAccountDeletion?: RequestAccountDeletion;
   billing?: Partial<BillingDeps>;
+  dataExport?: Partial<ExportDeps>;
   fetchImage?: ImageFetcher;
 }
 
@@ -58,6 +64,7 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
     origin: (origin) => process.env.WEB_ORIGIN ?? origin,
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Authorization', 'Content-Type'],
+    exposeHeaders: ['Content-Disposition'],
   }));
   app.use('*', requestBodyLimit);
 
@@ -101,6 +108,13 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   };
   registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion, billing);
   registerBillingRoutes(app, requireAuth, billing);
+  registerExportRoutes(app, requireAuth, guard, {
+    db: { loadProjectContents },
+    lookupEmail,
+    settings: () => readExportSettings(),
+    now: () => new Date(),
+    ...deps.dataExport,
+  });
   registerProjectRoutes(app, requireAuth, projectDb, guard);
   const wallDb = deps.wallDb ?? defaultWallDb;
   registerWallRoutes(app, requireAuth, wallDb, guard);
