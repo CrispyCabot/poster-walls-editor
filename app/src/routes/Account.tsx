@@ -8,6 +8,7 @@ import { ManageBilling } from '../billing/ManageBilling.js';
 import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
 import { ProCheckout } from '../billing/ProCheckout.js';
 import { AccountDataSummary } from '../components/AccountDataSummary.js';
+import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
 
 export function Account() {
   const account = useAccount();
@@ -37,6 +38,8 @@ export function Account() {
           <ProCheckout config={checkout} />
         )}
       </section>
+
+      <AiAssistantPanel />
 
       <section className="dangerzone" aria-labelledby="danger-zone-title">
         <h2 id="danger-zone-title">Danger zone</h2>

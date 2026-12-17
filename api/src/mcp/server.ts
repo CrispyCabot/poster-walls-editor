@@ -1,10 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { type PrintChoices, buildDimensionsPdf, printoutFileName, wallDimensionRows } from '@pwe/print';
 import type { Obstruction, Placement, Poster, Project, Wall } from '@pwe/shared';
 import { z } from 'zod';
 import type { ProjectView } from '../db/previews.js';
 import type { ProjectSummary } from '../db/projects.js';
-import { type ImageFetcher, layoutWall, loadArtwork, renderPng, wallSvg } from './snapshot.js';
+import { type ImageFetcher, layoutWall, loadArtwork, renderPng, renderWallPicture, wallSvg } from './snapshot.js';
 
 export type ApiCaller = (path: string, init?: { method?: string; body?: unknown }) => Promise<Response>;
 
@@ -167,6 +168,60 @@ async function snapshot(api: ApiCaller, fetchImage: ImageFetcher, projectId: str
   if (skipped.length > 0) content.push({ type: 'text', text: `Not drawn this time, to keep the response quick and small: ${skipped.join(', ')}. Ask for each by wallId.` });
   return { content };
 }
+
+async function printout(
+  api: ApiCaller,
+  fetchImage: ImageFetcher,
+  projectId: string,
+  lengthMode: 'inches' | 'feet-inches',
+  choices: PrintChoices,
+): Promise<CallToolResult> {
+  if (!choices.color && !choices.dimensions) {
+    return { isError: true, content: [{ type: 'text', text: 'Choose color, dimensions or both.' }] };
+  }
+  const view = await getView(api, projectId);
+  if (view.walls.length === 0) return ok({ message: 'This project has no walls yet.' });
+  const wallPictures: Record<string, Uint8Array> = {};
+  if (choices.color) {
+    for (const wall of view.walls) {
+      wallPictures[wall.id] = await renderWallPicture(wall, view.posters, view.placementsByWall[wall.id] ?? [], fetchImage);
+    }
+  }
+  const bytes = await buildDimensionsPdf(view.walls, view.posters, view.placementsByWall, lengthMode, {
+    wallPictures,
+    dimensions: choices.dimensions,
+    rounding: choices.rounding,
+  });
+  const fileName = printoutFileName(view.project.name, choices);
+  const walls = choices.dimensions
+    ? view.walls.map((wall) => ({
+        wall: wall.name,
+        posters: wallDimensionRows(
+          wall,
+          view.posters,
+          view.placementsByWall[wall.id] ?? [],
+          lengthMode,
+          !choices.color,
+          choices.rounding,
+        ),
+      }))
+    : undefined;
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(walls === undefined ? { fileName } : { fileName, walls }, null, 2) },
+      {
+        type: 'resource',
+        resource: {
+          uri: `poster-walls-editor://projects/${projectId}/${fileName}`,
+          mimeType: 'application/pdf',
+          blob: Buffer.from(bytes).toString('base64'),
+        },
+      },
+    ],
+  };
+}
+
+const ROUNDING = { '1/16': 16, '1/8': 8, '1/4': 4, '1/2': 2, '1': 1 } as const;
 
 export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async () => null): McpServer {
   const server = new McpServer(
@@ -439,6 +494,35 @@ export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async
         await putPlacements(api, projectId, wallId, placements.filter((p) => p.posterId !== posterId));
         return { removed: { posterId, wallId } };
       }),
+  );
+
+  server.registerTool(
+    'get_dimensions_printout',
+    {
+      title: 'Dimensions printout',
+      description:
+        'Builds the app’s printable dimensions sheet for a project: a PDF with one page per wall showing a to-scale ' +
+        'diagram and, for each hung poster, its size, its height from the floor to the bottom of its frame, and the gap ' +
+        'to the nearest poster, obstruction or wall edge on each side. Also returns the same table as text. ' +
+        'The default diagram numbers each poster to match the table, for black-and-white printing; color draws the ' +
+        'walls with their artwork instead. Color without dimensions prints just each wall’s picture, filling the page.',
+      inputSchema: {
+        projectId: projectIdArg,
+        lengthMode: z.enum(['inches', 'feet-inches']).default('inches').describe('Show lengths as inches, or as feet and inches.'),
+        color: z.boolean().default(false).describe('Draw each wall with its poster artwork instead of numbered boxes.'),
+        dimensions: z
+          .boolean()
+          .default(true)
+          .describe('Include the measurements table. Set false, with color true, to print only the wall pictures.'),
+        rounding: z
+          .enum(['1/16', '1/8', '1/4', '1/2', '1'])
+          .default('1/16')
+          .describe('Round every length to the nearest fraction of an inch; lengths are written as fractions.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    ({ projectId, lengthMode, color, dimensions, rounding }) =>
+      printout(api, fetchImage, projectId, lengthMode, { color, dimensions, rounding: ROUNDING[rounding] }).catch(fail),
   );
 
   server.registerTool(

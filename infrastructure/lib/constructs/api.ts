@@ -25,6 +25,14 @@ const SHARP_VERSION = (
   ) as { version: string }
 ).version;
 
+/** npm install prunes packages it did not install, so the wasm copy has to come after it. */
+export function apiAfterBundling(inputDir: string, outputDir: string): string[] {
+  return [
+    `npm install --prefix "${outputDir}" --no-save --no-package-lock --no-audit --no-fund --os=linux --cpu=arm64 --libc=glibc sharp@${SHARP_VERSION}`,
+    ...WASM_PACKAGES.map((pkg) => `node -e "require('fs').cpSync(process.argv[1], process.argv[2], { recursive: true })" "${inputDir}/node_modules/${pkg}" "${outputDir}/node_modules/${pkg}"`),
+  ];
+}
+
 export interface ApiConstructProps {
   readonly table: dynamodb.TableV2;
   /**
@@ -84,10 +92,7 @@ export class ApiConstruct extends Construct {
         commandHooks: {
           beforeBundling: () => [],
           beforeInstall: () => [],
-          afterBundling: (inputDir, outputDir) => [
-            ...WASM_PACKAGES.map((pkg) => `node -e "require('fs').cpSync(process.argv[1], process.argv[2], { recursive: true })" "${inputDir}/node_modules/${pkg}" "${outputDir}/node_modules/${pkg}"`),
-            `npm install --prefix "${outputDir}" --no-save --no-package-lock --no-audit --no-fund --os=linux --cpu=arm64 --libc=glibc sharp@${SHARP_VERSION}`,
-          ],
+          afterBundling: apiAfterBundling,
         },
       },
     });

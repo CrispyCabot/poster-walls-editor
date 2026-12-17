@@ -1,6 +1,7 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
+import { TABLE_MAX_READ_REQUEST_UNITS, TABLE_MAX_WRITE_REQUEST_UNITS } from '../lib/constructs/data.js';
 import { MainStack } from '../lib/main-stack.js';
 
 let cached: Template | undefined;
@@ -157,14 +158,17 @@ describe('auth', () => {
     t.resourceCountIs('AWS::Cognito::UserPoolDomain', 0);
   });
 
-  it('adds only the Claude connector client, redirecting solely to Claude', () => {
+  it('adds one MCP connector client that redirects only to the API callback', () => {
     const t = synth();
     t.resourceCountIs('AWS::Cognito::UserPoolClient', 1);
     t.hasResourceProperties('AWS::Cognito::UserPoolClient', {
       GenerateSecret: false,
       AllowedOAuthFlows: ['code'],
-      CallbackURLs: ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'],
     });
+    const [client] = Object.values(t.findResources('AWS::Cognito::UserPoolClient'));
+    const callbacks = client?.Properties.CallbackURLs as unknown[];
+    expect(callbacks).toHaveLength(1);
+    expect(JSON.stringify(callbacks)).toContain('/oauth/callback');
   });
 
   it('wires the pool id into the Lambda from SSM, not from a locally-created resource', () => {
@@ -235,6 +239,26 @@ describe('upload limits', () => {
 });
 
 describe('cost and abuse guards', () => {
+  it('caps the table and its index at a maximum on-demand throughput', () => {
+    synth().hasResourceProperties('AWS::DynamoDB::GlobalTable', {
+      WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: TABLE_MAX_WRITE_REQUEST_UNITS },
+      Replicas: [
+        Match.objectLike({
+          ReadOnDemandThroughputSettings: { MaxReadRequestUnits: TABLE_MAX_READ_REQUEST_UNITS },
+          GlobalSecondaryIndexes: [
+            { IndexName: 'GSI1', ReadOnDemandThroughputSettings: { MaxReadRequestUnits: TABLE_MAX_READ_REQUEST_UNITS } },
+          ],
+        }),
+      ],
+      GlobalSecondaryIndexes: [
+        Match.objectLike({
+          IndexName: 'GSI1',
+          WriteOnDemandThroughputSettings: { MaxWriteRequestUnits: TABLE_MAX_WRITE_REQUEST_UNITS },
+        }),
+      ],
+    });
+  });
+
   it('throttles the API', () => {
     synth().hasResourceProperties('AWS::ApiGatewayV2::Stage', {
       DefaultRouteSettings: { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100 },

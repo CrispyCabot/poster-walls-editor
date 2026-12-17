@@ -1,6 +1,7 @@
 import type { Poster, Wall } from '@pwe/shared';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fitToViewport, wallToScreen } from '@pwe/layout-engine';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WallCanvas } from './WallCanvas.js';
 
 afterEach(cleanup);
@@ -53,5 +54,58 @@ describe('WallCanvas locate highlight', () => {
   it('draws no ring without a highlight', () => {
     renderCanvas(null);
     expect(screen.queryByTestId(/locate-ring/)).toBeNull();
+  });
+});
+
+describe('WallCanvas snapping', () => {
+  const viewport = { width: 1400, height: 900, padding: 40 };
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'DOMPoint',
+      class {
+        constructor(
+          public x: number,
+          public y: number,
+        ) {}
+        matrixTransform() {
+          return this;
+        }
+      },
+    );
+    SVGSVGElement.prototype.getScreenCTM = () => ({ inverse: () => ({}) }) as DOMMatrix;
+    Element.prototype.setPointerCapture = () => {};
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  // b's left frame edge is at 69in, so a (22in wide) snaps its right edge there at centre 58in.
+  function dragAToX(xIn: number, altKey: boolean): number | undefined {
+    const onMove = vi.fn();
+    render(
+      <WallCanvas
+        wall={wall}
+        posters={posters}
+        placements={placements}
+        viewport={viewport}
+        lengthMode="inches"
+        onMove={onMove}
+      />,
+    );
+    const size = { width: wall.widthIn, height: wall.heightIn };
+    const target = wallToScreen({ x: xIn, y: 50 }, size, fitToViewport(size, viewport));
+    const svg = screen.getByRole('img');
+    fireEvent.pointerDown(screen.getByTestId('poster-a'), { pointerId: 1 });
+    fireEvent.pointerMove(svg, { pointerId: 1, clientX: target.x, clientY: target.y, altKey });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    return onMove.mock.calls[0]?.[1];
+  }
+
+  it('snaps to a nearby poster edge', () => {
+    expect(dragAToX(57.5, false)).toBeCloseTo(58);
+  });
+
+  it('places freely while Alt is held', () => {
+    expect(dragAToX(57.5, true)).toBeCloseTo(57.5);
   });
 });

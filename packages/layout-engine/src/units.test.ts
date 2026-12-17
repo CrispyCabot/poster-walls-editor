@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatLength, parseLength } from './units.js';
+import { formatFractionLength, formatLength, parseLength } from './units.js';
 
 describe('formatLength', () => {
   it('renders inches with no trailing zeros', () => {
@@ -53,5 +53,25 @@ describe('parseLength', () => {
     expect(parseLength('abc')).toBeNull();
     expect(parseLength('')).toBeNull();
     expect(parseLength('-5')).toBeNull();
+  });
+});
+
+describe('formatFractionLength', () => {
+  it('rounds to the nearest 1/16 inch by default and reduces the fraction', () => {
+    expect(formatFractionLength(52.872, 'inches')).toBe('52 7/8"');
+    expect(formatFractionLength(2.372, 'inches')).toBe('2 3/8"');
+    expect(formatFractionLength(0.0625, 'inches')).toBe('1/16"');
+    expect(formatFractionLength(62, 'inches')).toBe('62"');
+  });
+
+  it('rounds to coarser steps', () => {
+    expect(formatFractionLength(52.872, 'inches', 4)).toBe('52 3/4"');
+    expect(formatFractionLength(52.872, 'inches', 1)).toBe('53"');
+  });
+
+  it('carries a remainder that rounds up to a whole foot', () => {
+    expect(formatFractionLength(23.99, 'feet-inches')).toBe("2'");
+    expect(formatFractionLength(52.872, 'feet-inches')).toBe('4\' 4 7/8"');
+    expect(formatFractionLength(5.5, 'feet-inches')).toBe('5 1/2"');
   });
 });

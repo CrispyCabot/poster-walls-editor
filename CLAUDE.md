@@ -1,6 +1,6 @@
 # Poster Walls Editor
 
-See README.md for layout, commands, plans and the Claude connector.
+See README.md for layout, commands, plans and the AI assistant connector.
 
 ## Google Play and the privacy policy
 
@@ -9,6 +9,100 @@ The website is live and covered by the shared privacy policy at `https://chrisbr
 When a change touches data collected or shared (new fields, uploads, analytics, third-party services), sign-in or account deletion, update the privacy policy in the same task. Once the app is on Play, also follow the Play upkeep rule in agent-rules: keep the Data safety answers, store listing, content rating, target audience and reviewer App access notes current, update the drafts in the monetization repo, and end the task by telling the owner exactly which Play Console field to change and the new value.
 
 Console links and which account owns each console are in the README's "Consoles and accounts" section and in `docs/accounts-and-consoles.md` in CrispyCabot/chrisbridewell-app-monetization. When a console ID, link, owning account or the app's Play status changes, update both. This repo is public, so it names the accounts only as the personal Google account and the Play developer account, never their addresses.
+
+## Dimensions printout
+
+- `packages/print` (`@pwe/print`) builds the PDF with pdf-lib, so the app's
+  Print window (`PrintDialog`: Color and Dimensions checkboxes, at least one)
+  and the `get_dimensions_printout` MCP tool (`color`, `dimensions`) produce
+  the same sheet. One page per wall: a diagram, then a table with each poster's size,
+  "From floor" (floor to the bottom of the frame) and the gap to the nearest
+  poster, obstruction or wall edge on each side. Cells word-wrap and rows grow
+  to fit, so nothing is truncated.
+- Black and white numbers the posters in the diagram and the table. Color
+  (`options.wallPictures`) draws each wall from a JPEG of it with its artwork
+  and drops the numbers. A poster with no image gets its name written in its
+  artwork area by the PDF (`drawBlankPosterNames`), as the editor shows it,
+  because the renderer has no fonts. The JPEG comes from `renderWallPicture` in
+  `api/src/mcp/snapshot.ts` (the snapshot renderer, cropped to the wall);
+  the app fetches it from `GET /projects/:id/walls/:wallId/picture`, which
+  follows the same access rules as `/projects/:id/view`.
+- Every length is rounded to the nearest 1/16" by default (`options.rounding`,
+  1/16 to a whole inch, chosen in the Print window and the tool's `rounding`)
+  and written as a fraction by `formatFractionLength` in the layout engine.
+- Color without dimensions (`options.dimensions: false`) prints only each
+  wall's picture, one page per wall, scaled to fill the page.
+- The renderer needs `@resvg/resvg-wasm` in the Lambda bundle. The CDK
+  `afterBundling` hook copies it after `npm install` of sharp, because npm
+  prunes packages it did not install; copied first, the wasm file was removed
+  and every snapshot and color print failed with a 500.
+
+## Snapping
+
+- `WallCanvas` snaps a dragged poster with `snapCenter` from the layout
+  engine. The editor's Snap button sets `snapOptions` (threshold 0 is off).
+  Holding Alt (Option on Mac) during a drag skips snapping for that move,
+  read from the pointer event's `altKey`. The canvas swallows a lone Alt
+  keyup so Windows browsers don't move focus to their menu.
+- The hint under the wall shows the Alt key on devices with hover, and the
+  Snap button on touch screens (`@media (hover: none)`), which covers the
+  Android app.
+
+## Viewing and edit mode
+
+- An owner's project opens read-only (`ProjectViewer` with `owner` actions:
+  Print and Edit; screen view `project_owner_view`). Press Edit to open the
+  editor (`ProjectEditor` in `app/src/routes/Project.tsx`). Visitors to a
+  public project get the same viewer without the owner actions.
+- Edit refetches the project view and its version, then works on a local
+  `ProjectDraft` (`app/src/editing/`). Nothing reaches the API until the owner
+  presses Save changes or Move to new project; Cancel drops the draft. The
+  page warns before closing with unsaved changes.
+- `useDraftHistory` keeps every state of the draft (200 at most) for undo.
+  The Undo button and Ctrl+Z / Cmd+Z (`useUndoShortcut`, ignored while typing
+  in a text field) step back one change. Changes passed with the same
+  `mergeKey` in a row, like dragging through the wall colour picker, undo as
+  one step. A poster drag is one change, made when the drag ends.
+- New walls and posters get `draft-<uuid>` ids. `saveDraft` replays the
+  difference between the saved state and the draft through the normal REST
+  routes, in this order: project name and visibility (with its version),
+  removed walls, added walls, changed walls, removed posters, added posters,
+  changed posters, each wall's placements, then removed posters whose image
+  another poster now uses. Walls go before adds so a Free project can swap its
+  one wall. Those late poster removals exist because removing a poster deletes
+  its uploaded image when no saved poster uses it.
+- Each step updates the returned `saved` state and swaps draft ids for real
+  ones, so after a failure the editor keeps both and the next Save does only
+  what is left.
+- Move to new project calls `POST /projects/:id/copy`
+  (`api/src/routes/copy.ts`) with the whole draft and a name. It checks the
+  project, wall, poster and image limits and the placement references, makes
+  the project, copies each uploaded image the draft uses to the new project
+  (images belong to one project), and adds the walls, posters and placements
+  under new ids. If anything fails it deletes what it made. The original
+  project is not changed. Image uploads during an edit are stored at once;
+  any that no saved poster uses are removed later by `releaseOrphans`.
+- The copy body is the largest request the app sends. A Pro project near its
+  limits with many obstructions can pass the 256 KB body limit and get 413.
+- The Android app runs the same web app, so the Undo button is the way to undo
+  on touch screens. The edit bar is sticky at the top of the sidebar.
+- The assistant connector writes straight to the API and has no edit mode.
+  Its changes show in the read-only view and are picked up when Edit is
+  pressed; Save overwrites the walls, posters and placements it touched.
+
+## Pricing, help and legal links
+
+- `/pricing` and `/help` are public pages. Their first drafts are in
+  CrispyCabot/chrisbridewell-app-monetization `docs/site-pages/`; the published
+  pages are now the source of truth. Both state the plan limits as text, so a
+  change to `api/src/limits/plans.ts` must update them too.
+- Pro shows "Coming soon" on the pricing page until Paddle checkout exists. When
+  checkout ships, add the buy button there and the billing section to the help
+  page (upgrade, Manage billing, refunds).
+- `SiteFooter` links Pricing, Help and the shared Terms, Refunds, Privacy and
+  Copyright pages on chrisbridewell.dev (`components/legalLinks.ts`) on every
+  route. The sign-in and sign-up screen links Terms and Privacy. Paddle's
+  domain review needs these links.
 
 ## Account deletion
 
@@ -21,7 +115,7 @@ Every app on the shared Cognito pool deletes accounts the same way (see
   (`ACCOUNT_DELETION_FUNCTION`) with `{ sub, requestedBy: "poster-walls-editor" }`
   through `api/src/account/requestAccountDeletion.ts`. `{ deleted: true }` gives
   204; anything else, including an invoke error, gives 503 `deletion_failed`.
-  Tokens issued to the Claude connector client (`MCP_CLIENT_ID`) get 403, and
+  Tokens issued to the MCP connector client (`MCP_CLIENT_ID`) get 403, and
   there is no MCP tool for it.
 - **Purge Lambda**: `poster-walls-editor-account-purge`
   (`infrastructure/lib/constructs/account-purge.ts`, handler

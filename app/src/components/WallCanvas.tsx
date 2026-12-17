@@ -14,7 +14,7 @@ import {
   wallToScreen,
 } from '@pwe/layout-engine';
 import type { Obstruction, Placement, Poster, Wall } from '@pwe/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getConfig } from '../config.js';
 import { PosterShape } from './PosterShape.js';
 
@@ -33,14 +33,18 @@ export interface WallCanvasProps {
   lengthMode: LengthMode;
   /** Called when a drag ends, with the poster's new centre in inches. */
   onMove: (posterId: string, centerXIn: number, centerYIn: number) => void;
-  /** Snap behaviour. Pass threshold 0 to turn snapping off. */
+  /** Snap behaviour. Pass threshold 0 to turn snapping off. Holding Alt while dragging also turns it off. */
   snapOptions?: SnapOptions;
   /** Posters hung on this wall AND at least one other — drawn with a warning ring. */
   duplicatePosterIds?: Set<string>;
   /** Draws a brief pulsing ring around this poster; a new key replays it. */
   highlight?: { posterId: string; key: number } | null;
   onHighlightEnd?: () => void;
+  /** Posters cannot be dragged. */
+  readOnly?: boolean;
 }
+
+const NO_SNAP: SnapOptions = { threshold: 0, gridIn: 0 };
 
 export function WallCanvas({
   wall,
@@ -53,6 +57,7 @@ export function WallCanvas({
   duplicatePosterIds = new Set(),
   highlight = null,
   onHighlightEnd,
+  readOnly = false,
 }: WallCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -60,6 +65,15 @@ export function WallCanvas({
   // round trip to the server on every frame.
   const [preview, setPreview] = useState<Placement | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
+
+  // Releasing Alt on its own would otherwise move focus to the browser's menu on Windows.
+  useEffect(() => {
+    const keepFocus = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') e.preventDefault();
+    };
+    window.addEventListener('keyup', keepFocus);
+    return () => window.removeEventListener('keyup', keepFocus);
+  }, []);
 
   const size = { width: wall.widthIn, height: wall.heightIn };
   const fit = fitToViewport(size, viewport);
@@ -113,7 +127,7 @@ export function WallCanvas({
       viewBox={`0 0 ${viewport.width} ${viewport.height}`}
       role="img"
       aria-label={`${wall.name}, ${formatLength(wall.widthIn, lengthMode)} wide by ${formatLength(wall.heightIn, lengthMode)} tall`}
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: readOnly ? 'auto' : 'none' }}
       onPointerMove={(e) => {
         if (dragging === null) return;
         const poster = byId.get(dragging);
@@ -146,7 +160,13 @@ export function WallCanvas({
           })),
         ];
 
-        const snapped = snapCenter(at, moving, targets, size, snapOptions);
+        const snapped = snapCenter(
+          at,
+          moving,
+          targets,
+          size,
+          e.altKey ? NO_SNAP : snapOptions,
+        );
         setGuides(snapped.guides);
         setPreview(
           clamp(
@@ -270,8 +290,9 @@ export function WallCanvas({
           <g
             key={placement.posterId}
             data-testid={`poster-${placement.posterId}`}
-            style={{ cursor: dragging === placement.posterId ? 'grabbing' : 'grab' }}
+            style={{ cursor: readOnly ? 'default' : dragging === placement.posterId ? 'grabbing' : 'grab' }}
             onPointerDown={(e) => {
+              if (readOnly) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               setDragging(placement.posterId);
               setPreview(placement);

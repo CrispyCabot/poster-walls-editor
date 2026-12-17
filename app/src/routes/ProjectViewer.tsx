@@ -3,22 +3,23 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useScreenView } from '../analytics.js';
 import type { ProjectView } from '../api/queries.js';
+import { PrintDialog } from '../components/PrintDialog.js';
 import { WallCanvas } from '../components/WallCanvas.js';
+import type { OwnerViewActions } from './OwnerViewActions.js';
 
 const VIEWPORT = { width: 1400, height: 900, padding: 40 };
 
 /**
- * Read-only rendering of a project you do not own.
+ * Read-only rendering of a project: a public wall for visitors, and the first
+ * view of their own project for owners, who get Edit and Print as well.
  *
- * Shares WallCanvas with the editor so a public wall looks exactly as its
- * author sees it. Dragging is neutralised by ignoring the move callback rather
- * than by a separate component — one renderer, one source of truth for how a
- * wall looks.
+ * Shares WallCanvas with the editor so a wall looks exactly as its author sees it.
  */
-export function ProjectViewer({ view }: { view: ProjectView }) {
+export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: OwnerViewActions }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [lengthMode, setLengthMode] = useState<LengthMode>('inches');
-  useScreenView('project_viewer');
+  const [printOpen, setPrintOpen] = useState(false);
+  useScreenView(owner === undefined ? 'project_viewer' : 'project_owner_view');
 
   const walls = view.walls;
   const active = walls.find((w) => w.id === selected) ?? walls[0];
@@ -26,16 +27,59 @@ export function ProjectViewer({ view }: { view: ProjectView }) {
 
   return (
     <div className="page">
+      {owner !== undefined && (
+        <p style={{ marginTop: 0 }}>
+          <Link to="/projects">← All projects</Link>
+        </p>
+      )}
       <div className="pagehead">
         <div>
           <h1>{view.project.name}</h1>
-          <span className="muted">A public wall — you are viewing, not editing.</span>
+          <span className="muted">
+            {owner === undefined
+              ? 'A public wall — you are viewing, not editing.'
+              : `${view.project.visibility === 'public' ? 'Public' : 'Private'} project. Press Edit to make changes.`}
+          </span>
         </div>
-        <Link to="/">Browse more walls →</Link>
+        {owner === undefined ? (
+          <Link to="/">Browse more walls →</Link>
+        ) : (
+          <div className="pagehead__actions">
+            <button
+              type="button"
+              className="btn--small"
+              disabled={view.walls.length === 0}
+              onClick={() => setPrintOpen(true)}
+            >
+              Print
+            </button>
+            {owner.editBlockedReason === undefined && (
+              <button
+                type="button"
+                className="btn--primary btn--small"
+                disabled={owner.isStartingEdit}
+                onClick={owner.onEdit}
+              >
+                {owner.isStartingEdit ? 'Opening…' : 'Edit'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
+      {owner?.editBlockedReason !== undefined && (
+        <p className="notice" role="status">{owner.editBlockedReason}</p>
+      )}
+      {owner !== undefined && printOpen && (
+        <PrintDialog
+          onPrint={(choices) => owner.onPrint(choices, lengthMode)}
+          onClose={() => setPrintOpen(false)}
+        />
+      )}
 
       {walls.length === 0 ? (
-        <div className="empty">This project has no walls yet.</div>
+        <div className="empty">
+          {owner === undefined ? 'This project has no walls yet.' : 'No walls yet. Press Edit to add one.'}
+        </div>
       ) : (
         <>
           <div className="stagebar" style={{ marginBottom: 12 }}>
@@ -79,7 +123,7 @@ export function ProjectViewer({ view }: { view: ProjectView }) {
                 placements={placements}
                 viewport={VIEWPORT}
                 lengthMode={lengthMode}
-                // Read-only: a drag resolves, then goes nowhere.
+                readOnly
                 onMove={() => undefined}
               />
             </div>

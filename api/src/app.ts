@@ -12,6 +12,7 @@ import type { BillingDeps } from './billing/BillingDeps.js';
 import { dynamoBillingDb } from './billing/dynamoBillingDb.js';
 import { paddleSettings, ssmPaddleSecrets } from './billing/paddleConfig.js';
 import { errorHandler, notFound } from './errors.js';
+import { requestBodyLimit } from './requestBodyLimit.js';
 import type { ImageStore } from './images/ImageStore.js';
 import { s3ImageStore } from './images/s3Store.js';
 import type { AccountDb } from './limits/AccountDb.js';
@@ -19,9 +20,11 @@ import { defaultAccountDb } from './limits/defaultAccountDb.js';
 import { createGuard } from './limits/guard.js';
 import { type FetchLike, registerOAuthRoutes } from './mcp/oauth.js';
 import { registerMcpRoutes } from './mcp/routes.js';
+import { type ImageFetcher, cloudFrontImageFetcher } from './mcp/snapshot.js';
 import { type ProjectDb, defaultProjectDb, registerProjectRoutes } from './routes/projects.js';
 import { registerAccountRoutes } from './routes/account.js';
 import { registerBillingRoutes } from './routes/billing.js';
+import { registerCopyRoutes } from './routes/copy.js';
 import { registerImageRoutes } from './routes/images.js';
 import { type BrowseDb, defaultBrowseDb, registerBrowseRoutes } from './routes/browse.js';
 import { type PosterDb, defaultPosterDb, registerPosterRoutes } from './routes/posters.js';
@@ -40,6 +43,7 @@ export interface AppDeps {
   oauthFetch?: FetchLike;
   requestAccountDeletion?: RequestAccountDeletion;
   billing?: Partial<BillingDeps>;
+  fetchImage?: ImageFetcher;
 }
 
 // `AuthedEnv` types `c.get('user')` on routes behind `requireAuth`. `/health`
@@ -55,6 +59,7 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Authorization', 'Content-Type'],
   }));
+  app.use('*', requestBodyLimit);
 
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
@@ -79,7 +84,13 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
     imageStore: deps.imageStore ?? s3ImageStore,
   });
 
-  registerBrowseRoutes(app, requireAuth, optionalAuth, deps.browseDb ?? defaultBrowseDb);
+  registerBrowseRoutes(
+    app,
+    requireAuth,
+    optionalAuth,
+    deps.browseDb ?? defaultBrowseDb,
+    deps.fetchImage ?? ((key) => cloudFrontImageFetcher(process.env.IMAGE_BASE_URL)(key)),
+  );
   const billing: BillingDeps = {
     db: dynamoBillingDb,
     secrets: ssmPaddleSecrets(),
@@ -91,7 +102,9 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   registerAccountRoutes(app, requireAuth, guard, deps.requestAccountDeletion ?? requestAccountDeletion, billing);
   registerBillingRoutes(app, requireAuth, billing);
   registerProjectRoutes(app, requireAuth, projectDb, guard);
-  registerWallRoutes(app, requireAuth, deps.wallDb ?? defaultWallDb, guard);
+  const wallDb = deps.wallDb ?? defaultWallDb;
+  registerWallRoutes(app, requireAuth, wallDb, guard);
+  registerCopyRoutes(app, requireAuth, { projectDb, wallDb, posterDb }, guard);
   registerImageRoutes(app, requireAuth, guard);
   registerPosterRoutes(app, requireAuth, posterDb, guard);
 

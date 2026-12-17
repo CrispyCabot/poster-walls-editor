@@ -16,6 +16,7 @@ api/               Hono API, runs in one Lambda
 infrastructure/    AWS CDK — all cloud resources
 packages/
   layout-engine/   geometry and units, zero dependencies
+  print/           the dimensions PDF, shared by the app and the connector
   shared/          zod schemas shared by app and api
 docs/              design spec and implementation plans
 ```
@@ -66,16 +67,19 @@ against the resulting stack outputs, and publishes it.
 
 To work with the infrastructure directly, see [infrastructure/README.md](infrastructure/README.md).
 
-## Claude connector
+## AI assistant connector
 
 The API also serves an [MCP](https://modelcontextprotocol.io) server at
-`https://api.poster-editor.chrisbridewell.dev/mcp`, so Claude can read and edit
-your projects, walls and posters. In Claude go to **Settings → Connectors → Add
-custom connector**, paste that URL, and sign in with your Poster Walls Editor
-account when asked. Leave the OAuth client fields blank: Claude registers itself.
+`https://api.poster-editor.chrisbridewell.dev/mcp`, so AI assistants can read
+and edit your projects, walls and posters. The Help and Account pages show a
+panel (`components/AiAssistantPanel.tsx`) with setup steps for Claude, Claude
+Duet, ChatGPT, Grok, Grok Bot, Gemini, Claude Code, Gemini CLI, Grok Build and
+VS Code. The panel, its steps and the sign-in redirect allow-list come from
+`@chrisbridewell/agent-connect` in CrispyCabot/chrisbridewell-infrastructure,
+installed from an `agent-connect-v<version>` release in `app` and `api`.
 
 Tools: `list_projects`, `get_project`, `create_project`, `update_project`,
-`get_wall_snapshot`, `add_wall`, `update_wall`, `delete_wall`, `add_poster`, `update_poster`,
+`get_wall_snapshot`, `get_dimensions_printout`, `add_wall`, `update_wall`, `delete_wall`, `add_poster`, `update_poster`,
 `delete_poster`, `place_poster`, `remove_poster_from_wall`,
 `browse_public_projects`, `get_plan_usage`. Each calls the REST API in-process as the signed-in
 user, so ownership checks and validation match the app. Images can only be
@@ -84,8 +88,9 @@ uploaded in the app.
 Sign-in is OAuth through the shared Cognito pool, via a thin facade in
 `api/src/mcp/oauth.ts` (Cognito has no dynamic client registration). The
 connector has its own public, PKCE-only client, `ClaudeConnectorClient` in
-`infrastructure/lib/main-stack.ts`, which only redirects to Claude's callback
-URLs. Nothing about it is secret.
+`infrastructure/lib/main-stack.ts`, which only redirects to the API's own
+`/oauth/callback`. That route forwards the result to the assistant's redirect
+URI, which must be on the package's allow-list. Nothing about it is secret.
 
 ## Plans and limits
 
@@ -106,6 +111,11 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 - Images uploaded before limits existed (`i/<uuid>.<ext>`) are left as they
   are and don't count toward the image limit.
 - A wall takes at most 50 obstructions and 500 placements.
+- Projects open read-only. Edit keeps changes in the browser with undo
+  (Ctrl+Z or the Undo button) until Save changes, Cancel, or Move to new
+  project (`POST /projects/:id/copy`, which also copies the uploaded images).
+- The public `/pricing` and `/help` pages (`app/src/routes/Pricing.tsx`,
+  `Help.tsx`) repeat these numbers as text, so change them together.
 
 ## Cost and abuse guards
 
@@ -113,6 +123,14 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 - The API Lambda has reserved concurrency of 10 (`API_RESERVED_CONCURRENCY`
   in `infrastructure/lib/constructs/api.ts`), so it never runs more than 10
   copies at once. The account kill switch sets it to 0 and restores it.
+- Request bodies over 256 KB get 413 `payload_too_large`
+  (`MAX_REQUEST_BODY_BYTES` in `api/src/requestBodyLimit.ts`). A wall's 500
+  placements are about 45 KB; a Move to new project copy of a large Pro
+  project is the biggest body and can pass the limit; images never pass through the API.
+- The table and its `GSI1` index are capped at 1,000 read and 500 write
+  request units a second (`TABLE_MAX_READ_REQUEST_UNITS` and
+  `TABLE_MAX_WRITE_REQUEST_UNITS` in `infrastructure/lib/constructs/data.ts`).
+  DynamoDB throttles anything above that instead of billing it.
 - `GET /public/projects` caches the public index for a minute per Lambda.
 - A WAF web ACL on CloudFront answers 429 to any IP that requests more than
   500 images (`/i/*`) in five minutes. Costs about $6 a month.

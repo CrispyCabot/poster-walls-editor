@@ -18,13 +18,17 @@ export function mcpConfig(): McpConfig {
     .filter(([, v]) => v === '')
     .map(([k]) => k);
   if (missing.length > 0) {
-    throw new McpNotConfiguredError(`Claude connector is not configured: missing ${missing.join(', ')}`);
+    throw new McpNotConfiguredError(`MCP connector is not configured: missing ${missing.join(', ')}`);
   }
   return { apiOrigin: stripSlash(apiOrigin), cognitoDomain: stripSlash(cognitoDomain), clientId };
 }
 
 function stripSlash(url: string): string {
   return url.endsWith('/') ? url.slice(0, -1) : url;
+}
+
+export function mcpCallbackUrl(config: McpConfig): string {
+  return `${config.apiOrigin}/oauth/callback`;
 }
 
 export function mcpResourceUrl(config: McpConfig): string {
