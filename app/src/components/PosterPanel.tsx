@@ -1,8 +1,8 @@
+import { posterImageUrl } from '../images/posterImageUrl.js';
 import type { LengthMode } from '@pwe/layout-engine';
 import type { CreatePosterInput, Poster } from '@pwe/shared';
 import { type ReactNode, useState } from 'react';
 import { isLimitError } from '../api/client.js';
-import { getConfig } from '../config.js';
 import { LocateButton } from './LocateButton.js';
 import { PosterEditDialog } from './PosterEditDialog.js';
 import { PosterFields } from './PosterFields.js';
@@ -134,7 +134,7 @@ export function PosterPanel({
                   {p.imageKey === undefined ? (
                     <span className="swatch" style={{ background: p.frameColor }} aria-hidden="true" />
                   ) : (
-                    <img className="thumb" src={`${getConfig().imageBaseUrl}/i/${p.imageKey}`} alt="" />
+                    <img className="thumb" src={posterImageUrl(p.imageKey)} alt="" />
                   )}
                   <span className="poster-chip__meta">
                     <span className="poster-chip__name">{p.name}</span>

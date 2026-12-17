@@ -1,15 +1,18 @@
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider.js';
+import { useOnline } from '../offline/useOnline.js';
+import { isNativeApp } from '../platform.js';
 
 export function Masthead() {
   const { status, signOut } = useAuth();
+  const online = useOnline();
 
   return (
     <header className="masthead">
       <Link className="" to="/">
         Poster Walls
       </Link>
-      {status === 'signed-in' && (
+      {(status === 'signed-in' || (isNativeApp && !online)) && (
         <Link className="" to="/projects">
           Projects
         </Link>

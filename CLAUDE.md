@@ -42,7 +42,31 @@ Console links and which account owns each console are in the README's "Consoles 
 
 - `app/android` is a Capacitor 8 project serving the built SPA from
   `https://localhost`. `app/capacitor.config.ts` holds the app ID and name.
-  Plugins: `@capacitor/filesystem` and `@capacitor/share`, both for printing.
+  Plugins: `@capacitor/filesystem` (printing and offline copies),
+  `@capacitor/share` (printing) and `@capacitor/camera` (gallery picker).
+- Picture picker: in the app, `PosterFields` shows `GalleryImageButton` in place
+  of the file input. It opens the Android photo picker through
+  `Camera.chooseFromGallery` (`app/src/gallery/chooseGalleryImage.ts`) and turns
+  the result into a `File` for the normal upload. Backing out (code
+  `OS-PLUG-CAMR-0020`) is not an error. The picker needs no Android permission;
+  the plugin's manifest adds only `<queries>` intents. Keep `@capacitor/camera`
+  on the same major version as `@capacitor/core`.
+- Offline viewing (`app/src/offline/`): each time the owner's own project view
+  loads, `OwnedProject` saves it with `saveProjectView`, and the projects page
+  saves the list with `saveProjectList`. Copies go under the app's data
+  directory in `offline/` (`index.json`, `projects.json`,
+  `projects/<id>.json`, `images/<imageKey>`); images are fetched with
+  `CapacitorHttp` and pruned once no saved project uses them. `main.tsx` sets
+  React Query's `onlineManager` from `navigator.onLine` and awaits
+  `loadOfflineStore()` before the first render, so `posterImageUrl`
+  (`app/src/images/`) serves saved pictures from the device online and offline.
+  While offline, `OfflineSwitch` sends `/` to `/projects`, `/projects` shows
+  `OfflineProjects` (saved projects only, no delete, no sign-in needed because
+  an expired token cannot refresh offline) and `Project` shows
+  `OfflineProject`: the viewer with editing blocked and black-and-white print
+  only. Copies belong to one Cognito `sub`: a save for another user wipes them,
+  and sign-out, account deletion and project deletion remove them. The website
+  never saves or reads copies.
 - `scripts/android.mjs` runs `vite build --mode android` (Vite reads
   `app/.env.android.local`, written by `npm run dev:env`, or the same names
   from the environment), `cap sync android`, then Gradle. It needs

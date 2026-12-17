@@ -15,6 +15,8 @@ import { megabytes } from './planLabels.js';
 import type { AccountSummary } from './AccountSummary.js';
 import { apiFetch } from './client.js';
 import type { ProjectAccess } from './ProjectAccess.js';
+import { forgetProject } from '../offline/offlineStore.js';
+import { isNativeApp } from '../platform.js';
 
 export const queryKeys = {
   account: ['account'] as const,
@@ -96,7 +98,8 @@ export function useDeleteProject() {
   return useMutation({
     mutationFn: (id: string) =>
       apiFetch<void>(`/projects/${id}`, required(token), { method: 'DELETE' }),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      if (isNativeApp) void forgetProject(id);
       void qc.invalidateQueries({ queryKey: queryKeys.projects });
       void qc.invalidateQueries({ queryKey: queryKeys.account });
     },

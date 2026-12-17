@@ -1,6 +1,6 @@
+import { posterImageUrl } from '../images/posterImageUrl.js';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { isLimitError } from '../api/client.js';
-import { getConfig } from '../config.js';
 import { PosterFields } from './PosterFields.js';
 import type { PosterEditDialogProps } from './PosterEditDialogProps.js';
 import { parsePosterForm, posterFormFrom } from './posterForm.js';
@@ -60,7 +60,7 @@ export function PosterEditDialog({ poster, onSave, onUpload, upgradeHint, onDele
         {poster.imageKey !== undefined && (
           <img
             className="dialog__preview"
-            src={`${getConfig().imageBaseUrl}/i/${poster.imageKey}`}
+            src={posterImageUrl(poster.imageKey)}
             alt=""
           />
         )}

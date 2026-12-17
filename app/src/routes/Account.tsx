@@ -12,6 +12,7 @@ import { AccountDataSummary } from '../components/AccountDataSummary.js';
 import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
 import { DownloadMyData } from '../components/DownloadMyData.js';
 import { isNativeApp } from '../platform.js';
+import { clearOfflineCopies } from '../offline/offlineStore.js';
 
 export function Account() {
   const account = useAccount();
@@ -59,6 +60,7 @@ export function Account() {
           onDelete={async (session) => {
             await deleteAccount(session.accessToken);
             queryClient.clear();
+            if (isNativeApp) await clearOfflineCopies();
           }}
         />
       </section>

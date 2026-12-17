@@ -108,7 +108,10 @@ To work with the infrastructure directly, see [infrastructure/README.md](infrast
 
 The Android app (`dev.chrisbridewell.posterwallseditor`, named Poster Walls) is
 the same SPA bundled into a Capacitor shell, talking to the deployed API. It
-does not sell or advertise Pro; see CLAUDE.md, "Google Play".
+does not sell or advertise Pro; see CLAUDE.md, "Google Play". Two things work
+only in the app: picking poster pictures from the phone's photo gallery, and
+viewing your own projects offline. Each project you open with a connection is
+saved on the phone, and offline the app shows those saved copies read-only.
 
 Every push to `main`, once production has deployed, runs the Deploy workflow's
 `android` job against production's API:

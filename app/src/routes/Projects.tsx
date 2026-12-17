@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useScreenView } from '../analytics.js';
 import { isLimitError } from '../api/client.js';
 import { PLAN_NAMES, countOf } from '../api/planLabels.js';
 import { useAccount, useCreateProject, useDeleteProject, useProjectPreviews } from '../api/queries.js';
+import { useAuth } from '../auth/AuthProvider.js';
 import { ProjectCard } from '../components/ProjectCard.js';
+import { saveProjectList } from '../offline/offlineStore.js';
+import { isNativeApp } from '../platform.js';
 import { UpgradeHint } from '../components/UpgradeHint.js';
 
 export function Projects() {
@@ -13,6 +16,11 @@ export function Projects() {
   const account = useAccount();
   const [name, setName] = useState('');
   useScreenView('projects');
+  const { sub } = useAuth();
+
+  useEffect(() => {
+    if (isNativeApp && sub !== null && data !== undefined) void saveProjectList(data.projects, sub);
+  }, [data, sub]);
 
   if (isLoading) return <p className="notice">Loading your projects…</p>;
 

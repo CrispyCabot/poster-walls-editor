@@ -1,7 +1,7 @@
+import { posterImageUrl } from '../images/posterImageUrl.js';
 import { fitToViewport, outerSize, wallToScreen } from '@pwe/layout-engine';
 import type { Obstruction, ProjectPreview } from '@pwe/shared';
 import { Link } from 'react-router';
-import { getConfig } from '../config.js';
 import { PosterShape } from './PosterShape.js';
 
 const THUMB = { width: 320, height: 200, padding: 10 };
@@ -90,7 +90,7 @@ function Thumbnail({ preview }: { preview: ProjectPreview }) {
         const href =
           poster.imageKey === undefined
             ? undefined
-            : `${getConfig().imageBaseUrl}/i/${poster.imageKey}`;
+            : posterImageUrl(poster.imageKey);
 
         return (
           <g key={placement.posterId}>

@@ -1,5 +1,5 @@
 import { ConsentBanner } from '@chrisbridewell/analytics';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Navigate, Outlet, RouterProvider, createBrowserRouter } from 'react-router';
@@ -13,6 +13,8 @@ import { isNativeApp } from './platform.js';
 import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
+import { loadOfflineStore } from './offline/offlineStore.js';
+import { OfflineSwitch } from './offline/OfflineSwitch.js';
 import { RequireAuth } from './components/RequireAuth.js';
 import { PRIVACY_URL } from './components/legalLinks.js';
 import { SiteFooter } from './components/SiteFooter.js';
@@ -20,6 +22,7 @@ import { Account } from './routes/Account.js';
 import { DeleteAccount } from './routes/DeleteAccount.js';
 import { Help } from './routes/Help.js';
 import { Home } from './routes/Home.js';
+import { OfflineProjects } from './routes/OfflineProjects.js';
 import { Pricing } from './routes/Pricing.js';
 import { Project } from './routes/Project.js';
 import { Projects } from './routes/Projects.js';
@@ -61,7 +64,7 @@ const router = createBrowserRouter([
   {
     element: <AppShell />,
     children: [
-      { path: '/', element: <Home /> },
+      { path: '/', element: <OfflineSwitch online={<Home />} offline={<Navigate to="/projects" replace />} /> },
       { path: '/sign-in', element: <SignInPage /> },
       { path: '/delete-account', element: <DeleteAccount /> },
       { path: '/pricing', element: <Pricing /> },
@@ -78,9 +81,14 @@ const router = createBrowserRouter([
       {
         path: '/projects',
         element: (
-          <RequireAuth>
-            <Projects />
-          </RequireAuth>
+          <OfflineSwitch
+            online={
+              <RequireAuth>
+                <Projects />
+              </RequireAuth>
+            }
+            offline={<OfflineProjects />}
+          />
         ),
       },
       // Not gated: public projects open for signed-out visitors. The page reads
@@ -91,8 +99,18 @@ const router = createBrowserRouter([
   },
 ]);
 
-createRoot(root).render(
-  <StrictMode>
-    <RouterProvider router={router} />
-  </StrictMode>,
-);
+function render() {
+  createRoot(root!).render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  );
+}
+
+if (isNativeApp) {
+  // React Query assumes it starts online; the app can open with no connection.
+  onlineManager.setOnline(navigator.onLine);
+  void loadOfflineStore().then(render);
+} else {
+  render();
+}

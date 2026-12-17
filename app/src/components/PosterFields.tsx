@@ -1,4 +1,6 @@
 import type { Poster } from '@pwe/shared';
+import { isNativeApp } from '../platform.js';
+import { GalleryImageButton } from './GalleryImageButton.js';
 import type { PosterFieldsProps } from './PosterFieldsProps.js';
 
 export function PosterFields({
@@ -11,6 +13,7 @@ export function PosterFields({
   emptyFileLabel,
 }: PosterFieldsProps) {
   const set = (patch: Partial<typeof values>) => onChange({ ...values, ...patch });
+  const fileLabel = file === null ? emptyFileLabel : file.name;
 
   return (
     <>
@@ -76,19 +79,23 @@ export function PosterFields({
 
       <div className="field field--full">
         <label htmlFor={`${idPrefix}-image`}>{imageLabel}</label>
-        {/* A bare absolutely-positioned file input gets scrolled into view on focus. */}
-        <span className="filefield filefield--block">
-          <label className="filebtn" htmlFor={`${idPrefix}-image`}>
-            {file === null ? emptyFileLabel : file.name}
-          </label>
-          <input
-            id={`${idPrefix}-image`}
-            className="filefield__input"
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
-          />
-        </span>
+        {isNativeApp ? (
+          <GalleryImageButton id={`${idPrefix}-image`} label={fileLabel} onFileChange={onFileChange} />
+        ) : (
+          // A bare absolutely-positioned file input gets scrolled into view on focus.
+          <span className="filefield filefield--block">
+            <label className="filebtn" htmlFor={`${idPrefix}-image`}>
+              {fileLabel}
+            </label>
+            <input
+              id={`${idPrefix}-image`}
+              className="filefield__input"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
+            />
+          </span>
+        )}
       </div>
     </>
   );

@@ -1,5 +1,4 @@
 import { type LengthMode, type SnapOptions, findDuplicatePlacements, formatLength } from '@pwe/layout-engine';
-import type { PrintChoices } from '@pwe/print';
 import {
   CreatePosterSchema,
   CreateWallSchema,
@@ -12,7 +11,6 @@ import { useNavigate, useParams } from 'react-router';
 import { logEvent, useScreenView } from '../analytics.js';
 import { type ProjectView, queryKeys, useProject, useProjectAccess, useProjectView, useUploadImage } from '../api/queries.js';
 import { isLimitError } from '../api/client.js';
-import { fetchWallPicture } from '../api/fetchWallPicture.js';
 import { PLAN_NAMES, countOf, megabytes } from '../api/planLabels.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { DiscardChangesDialog } from '../components/DiscardChangesDialog.js';
@@ -31,6 +29,11 @@ import type { ProjectDraft } from '../editing/ProjectDraft.js';
 import { useDraftHistory } from '../editing/useDraftHistory.js';
 import { useUndoShortcut } from '../editing/useUndoShortcut.js';
 import { useUnsavedChangesGuard } from '../editing/useUnsavedChangesGuard.js';
+import { isNativeApp } from '../platform.js';
+import { printProject } from '../print/printProject.js';
+import { saveProjectView } from '../offline/offlineStore.js';
+import { useOnline } from '../offline/useOnline.js';
+import { OfflineProject } from './OfflineProject.js';
 import { ProjectViewer } from './ProjectViewer.js';
 
 /** Large fixed drawing surface; CSS scales it down to fit the stage. */
@@ -39,6 +42,8 @@ const VIEWPORT = { width: 1400, height: 900, padding: 40 };
 export function Project() {
   const { id = '' } = useParams();
   const view = useProjectView(id);
+  const online = useOnline();
+  if (isNativeApp && !online) return <OfflineProject id={id} />;
 
   // One read decides everything: owners get their project, read-only until they
   // press Edit; everyone else gets the viewer; a project that is neither theirs
@@ -63,7 +68,7 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
   const project = useProject(id);
   const viewQuery = useProjectView(id);
   const access = useProjectAccess(id);
-  const { accessToken } = useAuth();
+  const { accessToken, sub } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const history = useDraftHistory();
@@ -78,6 +83,10 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
   useUndoShortcut(editing && busy === null, history.undo);
   const leaving = useUnsavedChangesGuard(dirty);
   const isFree = access.data?.plan === 'free';
+
+  useEffect(() => {
+    if (isNativeApp && sub !== null) void saveProjectView(view, sub);
+  }, [view, sub]);
 
   const failure = (text: string, err: unknown) => (
     <>
@@ -188,34 +197,6 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
     }
   }
 
-  async function handlePrint({ color, dimensions, rounding }: PrintChoices, lengthMode: LengthMode) {
-    if (color && accessToken === null) throw new Error('Sign in again to print in color.');
-    const wallPictures: Record<string, Uint8Array> = {};
-    if (color) {
-      const pictures = await Promise.all(view.walls.map((w) => fetchWallPicture(id, w.id, accessToken!)));
-      view.walls.forEach((w, i) => {
-        wallPictures[w.id] = pictures[i]!;
-      });
-    }
-    // Loaded on demand: pdf-lib is a sizeable dependency that most visits to
-    // this page never need.
-    const [{ buildDimensionsPdf, printoutFileName }, { downloadPdf }] = await Promise.all([
-      import('@pwe/print'),
-      import('../print/downloadPdf.js'),
-    ]);
-    const bytes = await buildDimensionsPdf(view.walls, view.posters, view.placementsByWall, lengthMode, {
-      wallPictures,
-      dimensions,
-      rounding,
-    });
-    await downloadPdf(bytes, printoutFileName(view.project.name, { color, dimensions }));
-    logEvent('dimensions_printed', {
-      length_mode: lengthMode,
-      color: color ? 'yes' : 'no',
-      dimensions: dimensions ? 'yes' : 'no',
-    });
-  }
-
   if (!editing) {
     const plan = access.data;
     return (
@@ -228,7 +209,7 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
           owner={{
             onEdit: () => void startEditing(),
             isStartingEdit: starting,
-            onPrint: handlePrint,
+            onPrint: (choices, lengthMode) => printProject(view, choices, lengthMode, accessToken),
             ...(plan?.readOnly === true
               ? {
                   editBlockedReason: (

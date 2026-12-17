@@ -1,3 +1,4 @@
+import { posterImageUrl } from '../images/posterImageUrl.js';
 import {
   type Guide,
   type LengthMode,
@@ -15,7 +16,6 @@ import {
 } from '@pwe/layout-engine';
 import type { Obstruction, Placement, Poster, Wall } from '@pwe/shared';
 import { useEffect, useRef, useState } from 'react';
-import { getConfig } from '../config.js';
 import { PosterShape } from './PosterShape.js';
 
 const KIND_FILL: Record<Obstruction['kind'], string> = {
@@ -282,7 +282,7 @@ export function WallCanvas({
         const href =
           poster.imageKey === undefined
             ? undefined
-            : `${getConfig().imageBaseUrl}/i/${poster.imageKey}`;
+            : posterImageUrl(poster.imageKey);
 
         const isDuplicate = duplicatePosterIds.has(placement.posterId);
 
