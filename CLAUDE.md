@@ -7,9 +7,8 @@ See README.md for layout, commands, plans and the AI assistant connector.
 There are two environments, production (`PosterWalls`) and dev
 (`PosterWallsDev`, https://dev.poster-editor.chrisbridewell.dev), defined in
 `infrastructure/lib/environments.ts`; README "Environments" has the details.
-Nothing deploys on push: the owner runs the **Deploy** workflow by hand and
-picks the branch and `dev`, `prd` or `both`, so merging to `main` does not
-change the live site. A new hardcoded limit goes in `EnvironmentLimits` with a value
+Every push to `main` deploys production. The owner also runs the **Deploy**
+workflow by hand to deploy any branch to `dev`, `prd` or `both`. A new hardcoded limit goes in `EnvironmentLimits` with a value
 for each environment.
 
 ## Google Play and the privacy policy

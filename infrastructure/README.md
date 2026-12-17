@@ -32,7 +32,7 @@ test/                   synth assertions
 
 | Stack | Deployed by | Contains |
 |---|---|---|
-| `PosterWalls` | the Deploy workflow, run by hand with `prd` or `both` | production, and the `poster-editor.chrisbridewell.dev` hosted zone |
+| `PosterWalls` | the Deploy workflow, on every push to `main` or run by hand with `prd` or `both` | production, and the `poster-editor.chrisbridewell.dev` hosted zone |
 | `PosterWallsDev` | the Deploy workflow, run by hand with `dev` or `both` | dev, with its records in production's hosted zone |
 | `PosterWallsBootstrap` | by hand, once, from a local admin identity | the GitHub OIDC provider and the deploy role |
 

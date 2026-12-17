@@ -1,6 +1,9 @@
 name: Deploy
-# Run by hand only: pick the branch under "Use workflow from" and the environment below.
+# A push to main deploys production. Run by hand to deploy any branch: pick it
+# under "Use workflow from" and the environment below.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       environment:
@@ -32,7 +35,7 @@ jobs:
 
   dev:
     needs: verify
-    if: inputs.environment != 'prd'
+    if: github.event_name == 'workflow_dispatch' && inputs.environment != 'prd'
     uses: ./.github/workflows/deploy-environment.yml
     with:
       github-environment: dev
@@ -43,7 +46,7 @@ jobs:
 
   prd:
     needs: [verify, dev]
-    if: ${{ !cancelled() && inputs.environment != 'dev' && needs.verify.result == 'success' && needs.dev.result != 'failure' }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.environment != 'dev') && needs.verify.result == 'success' && needs.dev.result != 'failure' }}
     uses: ./.github/workflows/deploy-environment.yml
     with:
       github-environment: production

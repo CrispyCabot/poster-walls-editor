@@ -83,9 +83,10 @@ assigned in the Cognito console like the shared ones.
 
 ## Deploying
 
-Nothing deploys on push. In GitHub, open Actions, **Deploy**, Run workflow,
-pick the branch under "Use workflow from" and the environment: `dev`, `prd` or
-`both`. `both` deploys dev first and skips production if dev fails.
+Every push to `main` deploys production. To deploy any branch, open Actions,
+**Deploy**, Run workflow, pick the branch under "Use workflow from" and the
+environment: `dev`, `prd` or `both`. `both` deploys dev first and skips
+production if dev fails.
 `.github/workflows/deploy.yml` verifies the branch (typecheck, tests, build,
 synth) and then calls `.github/workflows/deploy-environment.yml` once per
 environment, which deploys the stack, builds the SPA against its outputs and
