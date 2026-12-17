@@ -97,9 +97,9 @@ have been deployed at least once with this workflow before the first dev
 deploy.
 
 Environments are named `dev`, `tst`, `stg` and `prd`; this app has `dev` and
-`prd`. Variables and secrets set on a GitHub environment override the
-repository-level ones of the same name, so `dev` uses the repository-level
-Paddle sandbox values and `prd` sets its own.
+`prd`. Every Paddle secret and variable is set on each GitHub environment,
+none at repository level: `dev` holds the Paddle sandbox values and `prd` the
+live ones, each with its own API key.
 
 To work with the infrastructure directly, see [infrastructure/README.md](infrastructure/README.md).
 
@@ -190,7 +190,7 @@ time. The kill switch covers dev too.
 ## Billing (Paddle)
 
 Pro is sold through Paddle Billing at $4 a month or $36 a year. The checkout is
-off until the `PADDLE_CHECKOUT_ENABLED` repo variable is `true`; details are in
+off in an environment until its `PADDLE_CHECKOUT_ENABLED` variable is `true`; details are in
 CLAUDE.md and the account setup is in `docs/paddle-setup.md` in
 chrisbridewell-app-monetization.
 
@@ -203,12 +203,16 @@ chrisbridewell-app-monetization.
   `docs/paddle-checkout-styles.json`.
 - Deleting an account cancels its subscription first, or stops if it can't.
 
+These are set on the `dev` and `prd` GitHub environments, never at repository
+level, since a repository-level value would fill in for one an environment is
+missing.
+
 | Name | Kind | Used for |
 | --- | --- | --- |
 | `PADDLE_CLIENT_TOKEN` | secret | Paddle.js in the SPA |
 | `PADDLE_API_KEY` | secret | customer portal sessions (stored in SSM by the deploy) |
 | `PADDLE_WEBHOOK_SECRET` | secret | webhook signatures (stored in SSM by the deploy) |
-| `PADDLE_ENVIRONMENT` | variable | `sandbox` (default) or `production` |
+| `PADDLE_ENVIRONMENT` | variable | `sandbox` on `dev`, `production` (Paddle's name for live) on `prd` |
 | `PADDLE_PRO_PRODUCT_ID` | variable | the Pro product; other products are ignored |
 | `PADDLE_PRICE_MONTHLY`, `PADDLE_PRICE_YEARLY` | variable | checkout prices |
 | `PADDLE_CHECKOUT_ENABLED` | variable | `true` shows the checkout |

@@ -253,11 +253,11 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
   API key with `checkout_settings.write`. Paddle's footer and the button
   focus ring can't be styled, and only Paddle's listed font stacks are
   allowed. Keep the file in step with a theme change.
-- **Environments**: the GitHub `dev` environment sets only
-  `PADDLE_CHECKOUT_ENABLED=true`, so dev uses the repository-level sandbox
-  values. The `prd` environment sets `PADDLE_CHECKOUT_ENABLED=false` until live
-  Paddle keys exist, then holds the live secrets and variables. The sandbox notification destination points at
-  dev's API.
+- **Environments**: every Paddle secret and variable lives on the GitHub `dev`
+  and `prd` environments, none at repository level, so each has its own API
+  key. `dev` holds the sandbox account's values and `prd` the live account's.
+  The sandbox notification destination points at dev's API and the live one
+  at prd's.
 - **Local testing**: add the `VITE_PADDLE_*` values to `.env.local` and run
   `npm run dev` with a sandbox token. Webhooks still go to the deployed dev API,
   so the sandbox webhook secret must be deployed to dev first.
