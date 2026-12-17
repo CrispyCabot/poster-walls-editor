@@ -19,3 +19,64 @@ jobs:
       - run: npm run build
       - run: npx cdk synth --quiet
         working-directory: infrastructure
+
+  android:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ci-android-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      VITE_API_URL: https://api.invalid
+      VITE_USER_POOL_ID: us-east-1_placeholder
+      VITE_USER_POOL_CLIENT_ID: placeholder
+      VITE_IMAGE_BASE_URL: https://web.invalid
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Use the shared signing key
+        # The base64 keystore in the ANDROID_DEBUG_KEYSTORE secret, shared by every app so each APK updates the last.
+        if: ${{ env.ANDROID_DEBUG_KEYSTORE != '' }}
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$RUNNER_TEMP/android.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android.keystore" >> "$GITHUB_ENV"
+      - run: npm run android:apk
+      - name: Check the APK is signed with the shared key
+        if: ${{ env.ANDROID_KEYSTORE_PATH != '' }}
+        run: scripts/verify-apk-signing.sh
+      - name: Use the Play upload key
+        # The base64 keystore in the ANDROID_UPLOAD_KEYSTORE secret. Without it, a throwaway key
+        # still proves the signed bundle builds, and that bundle is never published.
+        env:
+          ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD || 'throwaway' }}
+        run: |
+          keystore="$RUNNER_TEMP/upload.keystore"
+          if [ -n "$ANDROID_UPLOAD_KEYSTORE" ]; then
+            printf '%s' "$ANDROID_UPLOAD_KEYSTORE" | base64 -d > "$keystore"
+          else
+            echo "::warning::The ANDROID_UPLOAD_KEYSTORE secret is not set, so the Play bundle is signed with a throwaway key and not published."
+            keytool -genkeypair -keystore "$keystore" -storetype PKCS12 -alias upload -keyalg RSA -keysize 2048 \
+              -validity 1 -storepass "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" -dname CN=throwaway
+            echo "ANDROID_UPLOAD_KEY_THROWAWAY=true" >> "$GITHUB_ENV"
+          fi
+          echo "ANDROID_UPLOAD_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+      - name: Build the Play bundle
+        working-directory: app/android
+        run: ./gradlew bundleRelease
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD || 'throwaway' }}
+      - name: Check the bundle is signed with the upload key
+        run: scripts/verify-aab-signing.sh
+        env:
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD || 'throwaway' }}

@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Outlet, RouterProvider, createBrowserRouter } from 'react-router';
+import { Navigate, Outlet, RouterProvider, createBrowserRouter } from 'react-router';
 import '@chrisbridewell/agent-connect/styles.css';
 import '@chrisbridewell/auth/styles.css';
 import './styles.css';
 import { startAnalytics } from './analytics.js';
 import { Checkout } from './routes/Checkout.js';
+import { isNativeApp } from './platform.js';
 import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
@@ -69,7 +70,7 @@ const router = createBrowserRouter([
           </RequireAuth>
         ),
       },
-      { path: '/checkout', element: <Checkout /> },
+      { path: '/checkout', element: isNativeApp ? <Navigate to="/account" replace /> : <Checkout /> },
       {
         path: '/projects',
         element: (

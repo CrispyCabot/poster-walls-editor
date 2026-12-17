@@ -46,6 +46,9 @@ export interface AppDeps {
   fetchImage?: ImageFetcher;
 }
 
+/** Capacitor serves the Android app's bundled SPA from this origin. */
+export const ANDROID_APP_ORIGIN = 'https://localhost';
+
 // `AuthedEnv` types `c.get('user')` on routes behind `requireAuth`. `/health`
 // is mounted on the same app and stays unauthenticated — `Variables` only
 // promises `user` is present, it does not require every route to set it.
@@ -53,9 +56,9 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   const app = new Hono<AuthedEnv>();
 
   // Tokens are bearer, not cookies, so a permissive reflection is safe here.
-  // WEB_ORIGIN pins this to the deployed site in production.
+  // WEB_ORIGIN pins this to the deployed site, plus the Android app's WebView.
   app.use('*', cors({
-    origin: (origin) => process.env.WEB_ORIGIN ?? origin,
+    origin: (origin) => (origin === ANDROID_APP_ORIGIN ? origin : (process.env.WEB_ORIGIN ?? origin)),
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Authorization', 'Content-Type'],
   }));

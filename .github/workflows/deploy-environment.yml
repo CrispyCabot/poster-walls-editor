@@ -16,11 +16,25 @@ on:
       analytics:
         type: boolean
         required: true
+    outputs:
+      api_url:
+        value: ${{ jobs.deploy.outputs.api_url }}
+      user_pool_id:
+        value: ${{ jobs.deploy.outputs.user_pool_id }}
+      client_id:
+        value: ${{ jobs.deploy.outputs.client_id }}
+      web_url:
+        value: ${{ jobs.deploy.outputs.web_url }}
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: ${{ inputs.github-environment }}
+    outputs:
+      api_url: ${{ steps.outputs.outputs.api_url }}
+      user_pool_id: ${{ steps.outputs.outputs.user_pool_id }}
+      client_id: ${{ steps.outputs.outputs.client_id }}
+      web_url: ${{ steps.outputs.outputs.web_url }}
     concurrency:
       group: deploy-${{ inputs.github-environment }}
       cancel-in-progress: false

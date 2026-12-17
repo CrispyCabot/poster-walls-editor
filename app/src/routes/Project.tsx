@@ -208,7 +208,7 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
       dimensions,
       rounding,
     });
-    downloadPdf(bytes, printoutFileName(view.project.name, { color, dimensions }));
+    await downloadPdf(bytes, printoutFileName(view.project.name, { color, dimensions }));
     logEvent('dimensions_printed', {
       length_mode: lengthMode,
       color: color ? 'yes' : 'no',

@@ -10,6 +10,7 @@ import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
 import { GoPro } from '../billing/GoPro.js';
 import { AccountDataSummary } from '../components/AccountDataSummary.js';
 import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
+import { isNativeApp } from '../platform.js';
 
 export function Account() {
   const account = useAccount();
@@ -34,11 +35,11 @@ export function Account() {
             {countOf(summary.usage.images, summary.limits.images, 'images')}
           </p>
         )}
-        {summary?.billing != null && <ManageBilling billing={summary.billing} />}
+        {!isNativeApp && summary?.billing != null && <ManageBilling billing={summary.billing} />}
         {summary !== undefined && summary.plan === 'free' && checkout !== null && (
           <GoPro />
         )}
-        {summary !== undefined && summary.plan === 'free' && checkout === null && (
+        {!isNativeApp && summary !== undefined && summary.plan === 'free' && checkout === null && (
           <p className="muted">
             Pro is coming soon. <Link to="/pricing">See what it includes</Link>.
           </p>

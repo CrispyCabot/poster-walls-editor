@@ -12,6 +12,7 @@ Runs on AWS. React frontend, Hono API on Lambda, DynamoDB, Cognito.
 
 ```
 app/               React SPA — in-app Cognito sign-in via @chrisbridewell/auth
+  android/         Capacitor shell that bundles the SPA into the Android app
 api/               Hono API, runs in one Lambda
 infrastructure/    AWS CDK — all cloud resources
 packages/
@@ -102,6 +103,39 @@ none at repository level: `dev` holds the Paddle sandbox values and `prd` the
 live ones, each with its own API key.
 
 To work with the infrastructure directly, see [infrastructure/README.md](infrastructure/README.md).
+
+## Android app
+
+The Android app (`dev.chrisbridewell.posterwallseditor`, named Poster Walls) is
+the same SPA bundled into a Capacitor shell, talking to the deployed API. It
+does not sell or advertise Pro; see CLAUDE.md, "Google Play".
+
+Every push to `main`, once production has deployed, runs the Deploy workflow's
+`android` job against production's API:
+
+- `poster-walls-editor-android`: a debug APK to install by hand. It installs
+  over the previous one because every APK is signed with the shared keystore in
+  `ANDROID_DEBUG_KEYSTORE`.
+- `poster-walls-editor-android-bundle`: the release bundle for Google Play,
+  signed with the shared upload key (`ANDROID_UPLOAD_KEYSTORE`, alias `upload`).
+  With `PLAY_SERVICE_ACCOUNT_JSON` set, the job releases it to the `PLAY_TRACK`
+  track (default `alpha`, closed testing), rolled out automatically.
+
+Download either from the Deploy run under Actions. An install from Play does
+not update over an APK from GitHub, so uninstall one before installing the
+other. The site and API never wait on this job. CI builds both on every pull
+request and push to `main` with placeholder settings.
+
+To build locally (needs Java 21 and the Android SDK), run `npm run dev:env`
+once (it writes `app/.env.android.local`, pointed at the dev stack unless
+`STACK_NAME=PosterWalls`), then:
+
+```bash
+npm run android:apk      # debug APK
+npm run android:bundle   # release bundle
+npm run android:run      # install on a phone over USB
+npm run android:studio   # open Android Studio
+```
 
 ## AI assistant connector
 
@@ -240,7 +274,7 @@ are in CLAUDE.md.
 
 Which account owns each console, and the same details for every app, are in [accounts-and-consoles.md](https://github.com/CrispyCabot/chrisbridewell-app-monetization/blob/main/docs/accounts-and-consoles.md) in the private chrisbridewell-app-monetization repo. This app's own:
 
-- **Google Play**: planned as `dev.chrisbridewell.posterwallseditor` once the Android app exists; nothing in the Play Console yet.
+- **Google Play** (Play developer account): package `dev.chrisbridewell.posterwallseditor`, not created in the Play Console yet. Once it is: [Play Console](https://play.google.com/console), [store listing](https://play.google.com/store/apps/details?id=dev.chrisbridewell.posterwallseditor), [tester opt-in](https://play.google.com/apps/testing/dev.chrisbridewell.posterwallseditor), [testers group](https://groups.google.com/g/chris-bridewell-app-testers). CI releases with the shared Play service account (`PLAY_SERVICE_ACCOUNT_JSON` secret).
 - **Firebase** (personal Google account): Google Analytics for the website, in the [Firebase console](https://console.firebase.google.com) and [Google Analytics](https://analytics.google.com); see [docs/analytics.md](docs/analytics.md).
 - **Domain**: `poster-editor.chrisbridewell.dev` and `api.poster-editor.chrisbridewell.dev`, in the `PosterWalls` stack's Route 53 hosted zone, delegated from the `chrisbridewell.dev` zone by NS records. Dev's `dev.` and `api.dev.` records sit in the same hosted zone. Search Console covers the site through the `chrisbridewell.dev` property ([Search Console](https://search.google.com/search-console?resource_id=sc-domain:chrisbridewell.dev)).
 - **Listing and policy drafts**: `docs/play-store/poster-walls-editor.md` in chrisbridewell-app-monetization.

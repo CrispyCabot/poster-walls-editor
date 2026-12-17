@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { createApp } from './app.js';
+import { ANDROID_APP_ORIGIN, createApp } from './app.js';
 import { ApiError } from './errors.js';
 import { MAX_REQUEST_BODY_BYTES } from './requestBodyLimit.js';
 
@@ -124,5 +124,26 @@ describe('CORS', () => {
     });
     expect(res.status).toBe(204);
     expect(res.headers.get('access-control-allow-origin')).toBe('https://example.test');
+  });
+
+  describe('with WEB_ORIGIN set', () => {
+    beforeEach(() => vi.stubEnv('WEB_ORIGIN', 'https://site.test'));
+    afterEach(() => vi.unstubAllEnvs());
+
+    const preflight = (origin: string) =>
+      createApp().request('/health', {
+        method: 'OPTIONS',
+        headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' },
+      });
+
+    it('allows the Android app', async () => {
+      const res = await preflight(ANDROID_APP_ORIGIN);
+      expect(res.headers.get('access-control-allow-origin')).toBe(ANDROID_APP_ORIGIN);
+    });
+
+    it('answers any other origin with the site', async () => {
+      const res = await preflight('https://elsewhere.test');
+      expect(res.headers.get('access-control-allow-origin')).toBe('https://site.test');
+    });
   });
 });
