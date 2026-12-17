@@ -105,7 +105,9 @@ Console links and which account owns each console are in the README's "Consoles 
   `poster-walls-editor-android` APK and `poster-walls-editor-android-bundle`
   artifacts, then releases with `r0adkll/upload-google-play@v1.1.5`, skipped
   with a warning when `PLAY_SERVICE_ACCOUNT_JSON` is missing.
-- The launcher icon and splash screen are still Capacitor's defaults.
+- The launcher icons, splash screens, Play icon and feature graphic are drawn by
+  `app/android/store-graphics/build.py` (Pillow). Run
+  `python3 build.py . ../app/src/main/res` from that folder to redraw all of them.
 
 ## Dimensions printout
 
