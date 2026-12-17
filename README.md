@@ -187,6 +187,20 @@ time. The kill switch covers dev too.
   `poster-walls-editor-alerts` SNS topic. Subscribe an email to it in the SNS
   console to receive them.
 
+## Reports and takedowns
+
+- Visitors to a public project, signed in or not, get a "Report this project"
+  link under it: a `mailto:` to support@chrisbridewell.dev with the subject
+  "Report: <project name>", a body holding the project's link, its ID and a
+  line for the reason, and a pointer to the copyright policy for copyright
+  claims (`components/reportMailto.ts`). Reports are emails; the API stores
+  nothing.
+- Members of the `admin` Cognito group see an Unpublish button on anyone
+  else's public project. It calls `POST /admin/projects/:id/unpublish`, which
+  makes the project private (403 for non-admins, 404 for a missing project).
+  Nothing is deleted, and the owner can make it public again. There is no MCP
+  tool for it.
+
 ## Billing (Paddle)
 
 Pro is sold through Paddle Billing at $4 a month or $36 a year. The checkout is

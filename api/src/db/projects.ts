@@ -1,5 +1,6 @@
 import {
   DeleteCommand,
+  GetCommand,
   QueryCommand,
   TransactWriteCommand,
   UpdateCommand,
@@ -167,6 +168,24 @@ export async function loadProject(
       updatedAt: String(meta.updatedAt),
     },
     walls,
+  };
+}
+
+/** Any user's project, with no ownership check; only admin routes may use it. */
+export async function findProject(projectId: string): Promise<ProjectRecord | null> {
+  const result = await docClient().send(
+    new GetCommand({ TableName: tableName(), Key: { PK: projectPk(projectId), SK: META } }),
+  );
+  const meta = result.Item;
+  if (meta === undefined) return null;
+  return {
+    id: String(meta.id),
+    ownerId: String(meta.ownerId),
+    name: String(meta.name),
+    visibility: meta.visibility as Visibility,
+    version: Number(meta.version),
+    createdAt: String(meta.createdAt),
+    updatedAt: String(meta.updatedAt),
   };
 }
 

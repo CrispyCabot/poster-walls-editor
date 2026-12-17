@@ -162,6 +162,11 @@ async function readPublicIndex(): Promise<PublicIndex> {
   return publicIndex;
 }
 
+/** Other Lambda instances keep their copy until it is a minute old. */
+export function forgetPublicIndex(): void {
+  publicIndex = undefined;
+}
+
 export async function browsePublic(
   filters: BrowseFilters,
   limit: number,

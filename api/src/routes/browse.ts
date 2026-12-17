@@ -1,5 +1,6 @@
 import type { Hono, MiddlewareHandler } from 'hono';
-import type { AuthedEnv } from '../auth.js';
+import { isAdmin } from '../admin/isAdmin.js';
+import type { AuthedEnv, AuthedUser } from '../auth.js';
 import { ApiError } from '../errors.js';
 import { browsePublic, previewsFor, viewProject } from '../db/previews.js';
 import { listProjects } from '../db/projects.js';
@@ -41,10 +42,11 @@ export function registerBrowseRoutes(
    * owns it so the client knows to offer editing.
    */
   app.get('/projects/:id/view', optionalAuth, async (c) => {
-    const viewer = c.get('user') as { sub: string } | undefined;
+    const viewer = c.get('user') as AuthedUser | undefined;
     const view = await db.viewProject(c.req.param('id'), viewer?.sub ?? null);
     if (view === null) throw new ApiError(404, 'not_found', 'Not found');
-    return c.json(view);
+    const canUnpublish = viewer !== undefined && isAdmin(viewer) && !view.isOwner;
+    return c.json({ ...view, canUnpublish });
   });
 
   /** A wall drawn with its artwork, for the color dimensions printout. */

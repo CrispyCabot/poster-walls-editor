@@ -23,6 +23,8 @@ import { registerMcpRoutes } from './mcp/routes.js';
 import { type ImageFetcher, cloudFrontImageFetcher } from './mcp/snapshot.js';
 import { type ProjectDb, defaultProjectDb, registerProjectRoutes } from './routes/projects.js';
 import { registerAccountRoutes } from './routes/account.js';
+import type { AdminDb } from './routes/AdminDb.js';
+import { defaultAdminDb, registerAdminRoutes } from './routes/admin.js';
 import { registerBillingRoutes } from './routes/billing.js';
 import { registerCopyRoutes } from './routes/copy.js';
 import { registerImageRoutes } from './routes/images.js';
@@ -38,6 +40,7 @@ export interface AppDeps {
   wallDb?: WallDb;
   posterDb?: PosterDb;
   browseDb?: BrowseDb;
+  adminDb?: AdminDb;
   accountDb?: AccountDb;
   imageStore?: ImageStore;
   oauthFetch?: FetchLike;
@@ -107,6 +110,7 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   registerCopyRoutes(app, requireAuth, { projectDb, wallDb, posterDb }, guard);
   registerImageRoutes(app, requireAuth, guard);
   registerPosterRoutes(app, requireAuth, posterDb, guard);
+  registerAdminRoutes(app, requireAuth, deps.adminDb ?? defaultAdminDb);
 
   registerOAuthRoutes(app, deps.oauthFetch);
   registerMcpRoutes(app, verify, (request) => app.fetch(request));

@@ -381,6 +381,8 @@ export interface ProjectView {
   posters: Poster[];
   placementsByWall: Record<string, Placement[]>;
   isOwner: boolean;
+  /** True for a member of the `admin` group viewing a project they don't own. */
+  canUnpublish: boolean;
 }
 
 /**
@@ -403,6 +405,25 @@ export function useProjectView(id: string) {
         throw new Error(res.status === 404 ? 'Not found' : `Failed with ${res.status}`);
       }
       return (await res.json()) as ProjectView;
+    },
+  });
+}
+
+/**
+ * Admin takedown. The view is marked private in the cache rather than refetched,
+ * because a refetch now answers 404 to anyone but the owner.
+ */
+export function useUnpublishProject(projectId: string) {
+  const token = useToken();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<void>(`/admin/projects/${projectId}/unpublish`, required(token), { method: 'POST' }),
+    onSuccess: () => {
+      qc.setQueriesData<ProjectView>({ queryKey: queryKeys.projectView(projectId) }, (view) =>
+        view === undefined ? view : { ...view, project: { ...view.project, visibility: 'private' }, canUnpublish: false },
+      );
+      void qc.invalidateQueries({ queryKey: ['public', 'projects'] });
     },
   });
 }

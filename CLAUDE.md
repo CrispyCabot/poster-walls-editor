@@ -112,6 +112,48 @@ Console links and which account owns each console are in the README's "Consoles 
   Its changes show in the read-only view and are picked up when Edit is
   pressed; Save overwrites the walls, posters and placements it touched.
 
+## Reports and admin unpublish
+
+Public projects can republish uploaded artwork, so the app has a takedown path.
+Copyright notices go to support@chrisbridewell.dev with the subject "Copyright
+notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
+
+- **Report link**: `ReportProjectLink` sits at the bottom of `ProjectViewer`
+  for visitors (no `owner` actions) while the project is public, so it works
+  signed out. Its `mailto:` comes from `reportMailto` in
+  `app/src/components/reportMailto.ts`: to `SUPPORT_EMAIL`, subject
+  "Report: <name>", body with the name, `<origin>/projects/<id>`, the project
+  ID (the origin is wrong inside a wrapped Android app, the ID is not), a blank
+  reason line and the copyright policy link. Lines are CRLF-joined and
+  everything goes through `encodeURIComponent`. A second link opens the
+  copyright policy. Browse cards have no report link; the viewer is one click
+  away. There is no report endpoint, so nothing is stored and no limit applies.
+- **Route**: `POST /admin/projects/:id/unpublish` in `api/src/routes/admin.ts`.
+  `isAdmin` (`api/src/admin/isAdmin.ts`) checks the access token's
+  `cognito:groups` for `ADMIN_GROUP` (`admin`, in `api/src/limits/plans.ts`
+  beside `PRO_GROUPS`); others get 403 `forbidden`. `findProject`
+  (`api/src/db/projects.ts`) reads `META` with no ownership check and 404s
+  when it is missing. A public project is then passed to `renameProject` with
+  its own owner, name and version and visibility `private`, the same write as
+  the owner's visibility change, which removes `GSI1PK`/`GSI1SK` and so takes it
+  out of the browse index. A lost version race gives 409 `version_conflict`.
+  An already private project gets 204 with no write. Success is 204.
+- **Browse cache**: the route calls `forgetPublicIndex` (`api/src/db/previews.ts`),
+  which drops the handling Lambda instance's one-minute copy of the public
+  index. Other instances can list the project for up to a minute, but
+  `GET /projects/:id/view` reads live, so visitors get 404 at once.
+- **Button**: `GET /projects/:id/view` adds `canUnpublish`, true when the
+  caller is in `admin` and does not own the project. `ProjectViewer` then
+  shows `UnpublishProject` (Unpublish button, `UnpublishDialog` to confirm in
+  the `DiscardChangesDialog` style). On success `useUnpublishProject` marks the
+  cached view private instead of refetching it (a refetch now 404s for anyone
+  but the owner) and the viewer says the project was unpublished.
+- **Limits of this version**: the owner can make the project public again
+  from the editor; there is no lock or disabled flag. The connector has no
+  tool for unpublishing, and `summarizeView` in the MCP server does not pass
+  `canUnpublish` on.
+- Admin in dev is the dev pool's own `admin` group.
+
 ## Pricing, help and legal links
 
 - `/pricing` and `/help` are public pages. Their first drafts are in
