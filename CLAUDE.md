@@ -4,12 +4,13 @@ See README.md for layout, commands, plans and the AI assistant connector.
 
 ## Environments and deploys
 
-There are two environments, production (`PosterWalls`) and dev
+There are two environments, `prd` (`PosterWalls`) and `dev`
 (`PosterWallsDev`, https://dev.poster-editor.chrisbridewell.dev), defined in
 `infrastructure/lib/environments.ts`; README "Environments" has the details.
-Every push to `main` deploys production. The owner also runs the **Deploy**
-workflow by hand to deploy any branch to `dev`, `prd` or `both`. A new hardcoded limit goes in `EnvironmentLimits` with a value
-for each environment.
+Environment names, including GitHub environments, follow `dev`/`tst`/`stg`/`prd`.
+Every push to `main` deploys `prd`. The owner also runs the **Deploy**
+workflow by hand to deploy any branch to `dev`, `prd` or `both`. A new
+hardcoded limit goes in `EnvironmentLimits` with a value for each environment.
 
 ## Google Play and the privacy policy
 
@@ -234,10 +235,10 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
   checkout to Free users and "Manage billing" to anyone with a `billing`
   record. `/checkout` is public and loads Paddle.js, which opens checkout by
   itself for the `_ptxn` links in Paddle's emails.
-- **Environments**: the GitHub `dev` environment sets no Paddle values, so dev
-  uses the repository-level sandbox ones. The `production` environment sets
-  `PADDLE_CHECKOUT_ENABLED=false` until live Paddle keys exist, then holds the
-  live secrets and variables. The sandbox notification destination points at
+- **Environments**: the GitHub `dev` environment sets only
+  `PADDLE_CHECKOUT_ENABLED=true`, so dev uses the repository-level sandbox
+  values. The `prd` environment sets `PADDLE_CHECKOUT_ENABLED=false` until live
+  Paddle keys exist, then holds the live secrets and variables. The sandbox notification destination points at
   dev's API.
 - **Local testing**: add the `VITE_PADDLE_*` values to `.env.local` and run
   `npm run dev` with a sandbox token. Webhooks still go to the deployed dev API,

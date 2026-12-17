@@ -67,7 +67,7 @@ npm run build        # build every workspace
 | API | https://api.poster-editor.chrisbridewell.dev | https://api.dev.poster-editor.chrisbridewell.dev |
 | Stack | `PosterWalls` | `PosterWallsDev` |
 | Sign-in | the shared Cognito pool every app uses | its own pool, `poster-walls-editor-dev-users` |
-| GitHub environment | `production` | `dev` |
+| GitHub environment | `prd` | `dev` |
 
 Dev has its own table, buckets, CloudFront distribution, API, sign-in pool and
 account deletion Lambda. Its records live in production's
@@ -96,9 +96,10 @@ Dev adds its records to the hosted zone production creates, so production must
 have been deployed at least once with this workflow before the first dev
 deploy.
 
-Variables and secrets set on a GitHub environment override the
+Environments are named `dev`, `tst`, `stg` and `prd`; this app has `dev` and
+`prd`. Variables and secrets set on a GitHub environment override the
 repository-level ones of the same name, so `dev` uses the repository-level
-Paddle sandbox values and `production` sets its own.
+Paddle sandbox values and `prd` sets its own.
 
 To work with the infrastructure directly, see [infrastructure/README.md](infrastructure/README.md).
 
