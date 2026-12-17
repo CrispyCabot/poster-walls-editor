@@ -14,7 +14,7 @@ hardcoded limit goes in `EnvironmentLimits` with a value for each environment.
 
 ## Google Play
 
-The Android app is built for Google Play as `dev.chrisbridewell.posterwallseditor` (app name Poster Walls). Its Play Console entry has not been created yet; the listing draft is `docs/play-store/poster-walls-editor.md` in CrispyCabot/chrisbridewell-app-monetization. The Deploy workflow's `android` job releases every push to `main` to the `PLAY_TRACK` track (default `alpha`, closed testing) with status `completed` and `changesNotSentForReview: false`, so testers get each merge with no manual rollout. Until the entry exists and the shared Play service account has release access to it, that job's release step fails; nothing else waits on the job, so the site and API deploy are unaffected.
+The Android app is built for Google Play as `dev.chrisbridewell.posterwallseditor` (app name Poster Walls). Its Play Console entry exists (created 2026-12-17) and closed testing uses the shared testers Google Group; the listing draft is `docs/play-store/poster-walls-editor.md` in CrispyCabot/chrisbridewell-app-monetization. The Deploy workflow's `android` job releases every push to `main` to the `PLAY_TRACK` track (default `alpha`, closed testing) with status `completed` and `changesNotSentForReview: false`, so testers get each merge with no manual rollout. Until the shared Play service account has release access to the entry, that job's release step fails; nothing else waits on the job, so the site and API deploy are unaffected.
 
 Pro is not sold or advertised in the Android app. Google Play requires digital subscriptions sold inside a Play app to use Play Billing, which this app does not have, and forbids pointing users to another way to pay. Pro bought on the website still applies in the app, because the API decides the plan. `isNativeApp` (`app/src/platform.ts`, `Capacitor.isNativePlatform()`) gates every purchase path:
 
@@ -265,6 +265,9 @@ notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
   `@chrisbridewell/analytics`; see `docs/analytics.md`. The footer's Cookie
   settings link reopens it. A change to what is collected updates the privacy
   policy.
+- `/android` (website only; the app redirects it to `/`) gives the three closed
+  testing steps: join the testers group, opt in, install. Its links are in
+  `components/androidAppLinks.ts`, and the footer links it on the website.
 - `SiteFooter` links Pricing, Help and the shared Terms, Refunds, Privacy and
   Copyright pages on chrisbridewell.dev (`components/legalLinks.ts`) on every
   route. The sign-in and sign-up screen links Terms and Privacy. Paddle's

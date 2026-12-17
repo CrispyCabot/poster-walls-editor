@@ -29,13 +29,14 @@ describe('in the Android app', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('leaves Pricing out of the footer', () => {
+  it('leaves Pricing and the Android app link out of the footer', () => {
     const { queryByRole, getByRole } = render(
       <MemoryRouter>
         <SiteFooter />
       </MemoryRouter>,
     );
     expect(queryByRole('link', { name: 'Pricing' })).toBeNull();
+    expect(queryByRole('link', { name: 'Android app' })).toBeNull();
     expect(getByRole('link', { name: 'Help' })).toBeInTheDocument();
   });
 });

@@ -19,6 +19,7 @@ import { RequireAuth } from './components/RequireAuth.js';
 import { PRIVACY_URL } from './components/legalLinks.js';
 import { SiteFooter } from './components/SiteFooter.js';
 import { Account } from './routes/Account.js';
+import { AndroidApp } from './routes/AndroidApp.js';
 import { DeleteAccount } from './routes/DeleteAccount.js';
 import { Help } from './routes/Help.js';
 import { Home } from './routes/Home.js';
@@ -69,6 +70,7 @@ const router = createBrowserRouter([
       { path: '/delete-account', element: <DeleteAccount /> },
       { path: '/pricing', element: <Pricing /> },
       { path: '/help', element: <Help /> },
+      { path: '/android', element: isNativeApp ? <Navigate to="/" replace /> : <AndroidApp /> },
       {
         path: '/account',
         element: (
