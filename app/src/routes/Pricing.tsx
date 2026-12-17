@@ -1,4 +1,6 @@
+import { useNavigate } from 'react-router';
 import { useScreenView } from '../analytics.js';
+import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
 import { REFUNDS_URL } from '../components/legalLinks.js';
 
 const ROWS: [feature: string, free: string, pro: string][] = [
@@ -17,6 +19,8 @@ const ROWS: [feature: string, free: string, pro: string][] = [
 
 export function Pricing() {
   useScreenView('pricing');
+  const checkoutOpen = paddleCheckoutConfig() !== null;
+  const navigate = useNavigate();
 
   return (
     <main className="page prose">
@@ -35,7 +39,7 @@ export function Pricing() {
               </th>
               <th scope="col">Free</th>
               <th scope="col">
-                Pro <span className="tag">Coming soon</span>
+                Pro {!checkoutOpen && <span className="tag">Coming soon</span>}
               </th>
             </tr>
           </thead>
@@ -51,7 +55,18 @@ export function Pricing() {
         </table>
       </div>
 
-      <p className="notice">Pro coming soon.</p>
+      {checkoutOpen ? (
+        <p>
+          <button type="button" className="btn--primary" onClick={() => void navigate('/checkout?plan=monthly')}>
+            Go Pro for $4 a month
+          </button>{' '}
+          <button type="button" onClick={() => void navigate('/checkout?plan=yearly')}>
+            Or $36 a year
+          </button>
+        </p>
+      ) : (
+        <p className="notice">Pro coming soon.</p>
+      )}
 
       <p className="muted">
         Prices are in US dollars. Sales tax or VAT is added at checkout where it applies.

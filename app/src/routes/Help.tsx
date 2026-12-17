@@ -1,11 +1,13 @@
 import { Link } from 'react-router';
 import { useScreenView } from '../analytics.js';
 import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
-import { COPYRIGHT_URL, PRIVACY_URL } from '../components/legalLinks.js';
+import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
+import { COPYRIGHT_URL, PRIVACY_URL, REFUNDS_URL } from '../components/legalLinks.js';
 import { SupportEmail } from '../components/SupportEmail.js';
 
 export function Help() {
   useScreenView('help');
+  const checkoutOpen = paddleCheckoutConfig() !== null;
 
   return (
     <main className="page prose">
@@ -57,6 +59,31 @@ export function Help() {
         nothing is deleted: the extra projects, walls and posters become read-only, and you can still view, print
         and delete them.
       </p>
+
+      {checkoutOpen && (
+        <>
+          <h2>Billing</h2>
+          <ul>
+            <li>
+              <strong>Upgrade</strong>: Account page, Go Pro. Pro is $4 a month or $36 a year, plus sales tax or VAT
+              where it applies, and starts as soon as the payment goes through.
+            </li>
+            <li>
+              <strong>Receipts, card and cancelling</strong>: Account page, Manage billing. Cancelling keeps Pro until
+              the end of the period you paid for. If you can't sign in, find your order at{' '}
+              <a href="https://paddle.net">paddle.net</a> with the email you paid with.
+            </li>
+            <li>
+              <strong>Refunds</strong>: a full refund within 30 days of any payment; email <SupportEmail />. See the{' '}
+              <a href={REFUNDS_URL}>Refund Policy</a>.
+            </li>
+            <li>
+              <strong>Who charges you</strong>: our order process is conducted by our online reseller Paddle.com,
+              which is the Merchant of Record for all our orders, so your statement shows Paddle.
+            </li>
+          </ul>
+        </>
+      )}
 
       <h2>Images</h2>
       <ul>

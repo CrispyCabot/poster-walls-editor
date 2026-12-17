@@ -123,9 +123,17 @@ Console links and which account owns each console are in the README's "Consoles 
   with `UpgradeHint`, a link to `/account`. That page shows the Paddle checkout
   when `paddleCheckoutConfig` is set, and otherwise says Pro is coming soon
   with a link to `/pricing`.
-- Pro shows "Coming soon" on the pricing page until Paddle checkout exists. When
-  checkout ships, add the buy button there and the billing section to the help
-  page (upgrade, Manage billing, refunds).
+- The pricing page and help page follow `paddleCheckoutConfig` like `/account`:
+  with checkout on, Pricing shows Go Pro buttons to `/checkout?plan=monthly|yearly`
+  and Help shows its Billing section (upgrade, Manage billing, paddle.net,
+  refunds, Paddle as Merchant of Record); with it off, Pricing tags Pro "Coming
+  soon" and Help has no Billing section. Prices are written out as text in
+  Pricing, Help and `GoPro`, so a price change updates all three and both
+  Paddle accounts.
+- Google Analytics runs behind the shared consent banner from
+  `@chrisbridewell/analytics`; see `docs/analytics.md`. The footer's Cookie
+  settings link reopens it. A change to what is collected updates the privacy
+  policy.
 - `SiteFooter` links Pricing, Help and the shared Terms, Refunds, Privacy and
   Copyright pages on chrisbridewell.dev (`components/legalLinks.ts`) on every
   route. The sign-in and sign-up screen links Terms and Privacy. Paddle's

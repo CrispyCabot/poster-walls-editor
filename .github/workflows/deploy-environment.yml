@@ -84,17 +84,14 @@ jobs:
             echo "web_url=$(read_output WebUrl)"
           } >> "$GITHUB_OUTPUT"
 
-      # Analytics stays off in dev so test traffic never reaches the live Firebase project.
+      # Analytics stays off in dev so test traffic never reaches the live Analytics property.
       - name: Build SPA
         run: npm run build --workspace @pwe/app
         env:
           VITE_API_URL: ${{ steps.outputs.outputs.api_url }}
           VITE_USER_POOL_ID: ${{ steps.outputs.outputs.user_pool_id }}
           VITE_USER_POOL_CLIENT_ID: ${{ steps.outputs.outputs.client_id }}
-          VITE_FIREBASE_API_KEY: ${{ inputs.analytics && (vars.FIREBASE_WEB_API_KEY || secrets.FIREBASE_WEB_API_KEY) || '' }}
-          VITE_FIREBASE_PROJECT_ID: ${{ inputs.analytics && (vars.FIREBASE_PROJECT_ID || secrets.FIREBASE_PROJECT_ID) || '' }}
-          VITE_FIREBASE_APP_ID: ${{ inputs.analytics && (vars.FIREBASE_WEB_APP_ID || secrets.FIREBASE_WEB_APP_ID) || '' }}
-          VITE_FIREBASE_MEASUREMENT_ID: ${{ inputs.analytics && (vars.FIREBASE_MEASUREMENT_ID || secrets.FIREBASE_MEASUREMENT_ID) || '' }}
+          VITE_GA_MEASUREMENT_ID: ${{ inputs.analytics && (vars.GA_MEASUREMENT_ID || vars.FIREBASE_MEASUREMENT_ID || secrets.FIREBASE_MEASUREMENT_ID) || '' }}
           VITE_PADDLE_CHECKOUT: ${{ vars.PADDLE_CHECKOUT_ENABLED }}
           VITE_PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
           VITE_PADDLE_CLIENT_TOKEN: ${{ secrets.PADDLE_CLIENT_TOKEN }}

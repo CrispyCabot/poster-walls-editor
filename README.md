@@ -241,6 +241,6 @@ are in CLAUDE.md.
 Which account owns each console, and the same details for every app, are in [accounts-and-consoles.md](https://github.com/CrispyCabot/chrisbridewell-app-monetization/blob/main/docs/accounts-and-consoles.md) in the private chrisbridewell-app-monetization repo. This app's own:
 
 - **Google Play**: planned as `dev.chrisbridewell.posterwallseditor` once the Android app exists; nothing in the Play Console yet.
-- **Firebase** (personal Google account): Google Analytics for the website, in the [Firebase console](https://console.firebase.google.com) and [Google Analytics](https://analytics.google.com); see [docs/analytics.md](docs/analytics.md).
+- **Google Analytics** (personal Google account): the website's GA4 property, first set up through the [Firebase console](https://console.firebase.google.com), reported in [Google Analytics](https://analytics.google.com) behind a consent banner; see [docs/analytics.md](docs/analytics.md).
 - **Domain**: `poster-editor.chrisbridewell.dev` and `api.poster-editor.chrisbridewell.dev`, in the `PosterWalls` stack's Route 53 hosted zone, delegated from the `chrisbridewell.dev` zone by NS records. Dev's `dev.` and `api.dev.` records sit in the same hosted zone. Search Console covers the site through the `chrisbridewell.dev` property ([Search Console](https://search.google.com/search-console?resource_id=sc-domain:chrisbridewell.dev)).
 - **Listing and policy drafts**: `docs/play-store/poster-walls-editor.md` in chrisbridewell-app-monetization.

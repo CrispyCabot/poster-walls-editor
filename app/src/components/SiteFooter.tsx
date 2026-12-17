@@ -1,4 +1,6 @@
+import { ConsentSettingsButton } from '@chrisbridewell/analytics';
 import { Link } from 'react-router';
+import { analyticsBuiltIn } from '../analytics.js';
 import { COPYRIGHT_URL, PRIVACY_URL, REFUNDS_URL, TERMS_URL } from './legalLinks.js';
 
 export function SiteFooter() {
@@ -10,6 +12,7 @@ export function SiteFooter() {
       <a href={REFUNDS_URL}>Refunds</a>
       <a href={PRIVACY_URL}>Privacy</a>
       <a href={COPYRIGHT_URL}>Copyright</a>
+      {analyticsBuiltIn && <ConsentSettingsButton label="Cookie settings" />}
     </footer>
   );
 }

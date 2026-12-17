@@ -1,16 +1,19 @@
+import { ConsentBanner } from '@chrisbridewell/analytics';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Outlet, RouterProvider, createBrowserRouter } from 'react-router';
 import '@chrisbridewell/agent-connect/styles.css';
+import '@chrisbridewell/analytics/styles.css';
 import '@chrisbridewell/auth/styles.css';
 import './styles.css';
-import { startAnalytics } from './analytics.js';
+import { analyticsBuiltIn, startAnalytics } from './analytics.js';
 import { Checkout } from './routes/Checkout.js';
 import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
 import { RequireAuth } from './components/RequireAuth.js';
+import { PRIVACY_URL } from './components/legalLinks.js';
 import { SiteFooter } from './components/SiteFooter.js';
 import { Account } from './routes/Account.js';
 import { DeleteAccount } from './routes/DeleteAccount.js';
@@ -46,6 +49,7 @@ function AppShell() {
         <Masthead />
         <Outlet />
         <SiteFooter />
+        {analyticsBuiltIn && <ConsentBanner appName="Poster Walls" privacyUrl={PRIVACY_URL} />}
       </QueryClientProvider>
     </AuthProvider>
   );
