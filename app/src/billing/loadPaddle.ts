@@ -1,3 +1,4 @@
+import { INLINE_CHECKOUT_SETTINGS } from './inlineCheckoutSettings.js';
 import type { PaddleCheckoutConfig } from './PaddleCheckoutConfig.js';
 import type { PaddleEvent } from './PaddleEvent.js';
 import type { PaddleJs } from './PaddleJs.js';
@@ -27,6 +28,7 @@ export function loadPaddle(config: PaddleCheckoutConfig): Promise<PaddleJs> {
       if (config.environment === 'sandbox') paddle.Environment.set('sandbox');
       paddle.Initialize({
         token: config.clientToken,
+        checkout: { settings: INLINE_CHECKOUT_SETTINGS },
         eventCallback: (event) => listeners.forEach((listener) => listener(event)),
       });
       resolve(paddle);

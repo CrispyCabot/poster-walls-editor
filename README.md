@@ -194,11 +194,13 @@ off until the `PADDLE_CHECKOUT_ENABLED` repo variable is `true`; details are in
 CLAUDE.md and the account setup is in `docs/paddle-setup.md` in
 chrisbridewell-app-monetization.
 
-- `/account` opens the Paddle.js overlay checkout and, for subscribers, a
+- `/account` links Free users to `/checkout`, and shows subscribers a
   "Manage billing" link to Paddle's customer portal (`POST /billing/portal`).
 - `POST /billing/paddle/webhook` verifies Paddle's signature and stores the
   subscription on the user's `PROFILE` item; an active subscription is Pro.
-- `/checkout` is Paddle's default payment link.
+- `/checkout` is the in-app checkout page (Paddle's inline checkout) and
+  Paddle's default payment link. Its look is set in Paddle from
+  `docs/paddle-checkout-styles.json`.
 - Deleting an account cancels its subscription first, or stops if it can't.
 
 | Name | Kind | Used for |

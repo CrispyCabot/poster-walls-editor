@@ -231,10 +231,28 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
   (`SECRETS_CACHE_MS`). `PADDLE_ENVIRONMENT` and `PADDLE_PRO_PRODUCT_ID` reach
   the Lambda as environment variables at `cdk deploy`.
 - **SPA**: `paddleCheckoutConfig` returns null unless `VITE_PADDLE_CHECKOUT` is
-  `true` and the client token and both price IDs are set. `/account` shows the
-  checkout to Free users and "Manage billing" to anyone with a `billing`
-  record. `/checkout` is public and loads Paddle.js, which opens checkout by
-  itself for the `_ptxn` links in Paddle's emails.
+  `true` and the client token and both price IDs are set. `/account` shows Free
+  users "Go Pro" buttons to `/checkout?plan=monthly|yearly` and "Manage
+  billing" to anyone with a `billing` record.
+- **Checkout page**: `/checkout` uses Paddle's inline, one-page checkout.
+  `loadPaddle` passes `INLINE_CHECKOUT_SETTINGS` to `Paddle.Initialize`, so
+  the frame renders into the `.checkout__frame` div, in dark mode for the
+  `metal` theme and light for `minimal`. Signed-in Free users get the plan
+  toggle (`updateCheckout` swaps the price) and `ProCheckout`; with `_ptxn` in
+  the URL (Paddle's emailed links, no sign-in) Paddle.js opens that transaction
+  into the same frame by itself (`PaymentLinkCheckout`). Paddle requires an
+  inline checkout to show the product, subtotal, tax, total and renewal terms
+  beside the frame: `CheckoutSummary` renders them from the checkout events
+  (`useCheckoutEvents`), which change as tax is worked out from the country.
+  The frame needs at least 312px, so it has no card padding on phones.
+- **Checkout styling**: colours, fonts, radii and sizes inside the frame live
+  in the Paddle account (Checkout settings, Styling), one style per account,
+  so sandbox and live are set separately. `docs/paddle-checkout-styles.json`
+  holds the values matched to `theme/themes.css` (dark = `metal`, light =
+  `minimal`), in the body format of `PATCH /checkout-styles`, which needs an
+  API key with `checkout_settings.write`. Paddle's footer and the button
+  focus ring can't be styled, and only Paddle's listed font stacks are
+  allowed. Keep the file in step with a theme change.
 - **Environments**: the GitHub `dev` environment sets only
   `PADDLE_CHECKOUT_ENABLED=true`, so dev uses the repository-level sandbox
   values. The `prd` environment sets `PADDLE_CHECKOUT_ENABLED=false` until live

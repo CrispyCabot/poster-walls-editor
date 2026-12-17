@@ -1,32 +1,78 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { apiFetch } from '../api/client.js';
-import { queryKeys } from '../api/queries.js';
+import { queryKeys, useAccount } from '../api/queries.js';
 import { useAuth } from '../auth/AuthProvider.js';
-import { loadPaddle, onPaddleEvent } from './loadPaddle.js';
+import { CheckoutSummary } from './CheckoutSummary.js';
+import { priceIdFor, type CheckoutPlan } from './checkoutPlan.js';
+import { CHECKOUT_FRAME_CLASS } from './inlineCheckoutSettings.js';
+import { loadPaddle } from './loadPaddle.js';
 import type { PaddleCheckoutConfig } from './PaddleCheckoutConfig.js';
+import type { PaddleJs } from './PaddleJs.js';
+import { useCheckoutEvents } from './useCheckoutEvents.js';
 
 const REFRESH_EVERY_MS = 3000;
 const REFRESH_TRIES = 10;
 
-type State = 'idle' | 'opening' | 'confirming' | 'failed';
-
-export function ProCheckout({ config }: { config: PaddleCheckoutConfig }) {
+export function ProCheckout({
+  config,
+  plan,
+  onPlanChange,
+}: {
+  config: PaddleCheckoutConfig;
+  plan: CheckoutPlan;
+  onPlanChange: (plan: CheckoutPlan) => void;
+}) {
   const { accessToken } = useAuth();
+  const account = useAccount();
   const queryClient = useQueryClient();
-  const [state, setState] = useState<State>('idle');
+  const { data, completed } = useCheckoutEvents();
+  const [paddle, setPaddle] = useState<PaddleJs | null>(null);
+  const [failed, setFailed] = useState(false);
+  const priceId = priceIdFor(config, plan);
+  const shownPriceId = useRef(priceId);
+  // Read by the open effect, so a token refresh or plan switch doesn't reopen a checkout being filled in.
+  const latest = useRef({ accessToken, priceId });
+  latest.current = { accessToken, priceId };
+  const alreadyPro = account.data?.plan === 'pro';
+  const free = account.data?.plan === 'free';
 
-  useEffect(
-    () =>
-      onPaddleEvent((event) => {
-        if (event.name === 'checkout.completed') setState('confirming');
-      }),
-    [],
-  );
+  useEffect(() => {
+    const token = latest.current.accessToken;
+    if (!free || token === null) return;
+    let active = true;
+    let opened: PaddleJs | null = null;
+    Promise.all([loadPaddle(config), apiFetch<{ sub: string }>('/me', token)]).then(
+      ([loaded, me]) => {
+        if (!active) return;
+        shownPriceId.current = latest.current.priceId;
+        loaded.Checkout.open({
+          items: [{ priceId: shownPriceId.current, quantity: 1 }],
+          customData: { userId: me.sub },
+        });
+        opened = loaded;
+        setPaddle(loaded);
+      },
+      () => {
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+      opened?.Checkout.close();
+    };
+  }, [config, free]);
+
+  useEffect(() => {
+    if (paddle === null || priceId === shownPriceId.current) return;
+    shownPriceId.current = priceId;
+    paddle.Checkout.updateCheckout({ items: [{ priceId, quantity: 1 }] });
+  }, [paddle, priceId]);
 
   // Pro arrives by webhook a few seconds after Paddle reports the payment.
   useEffect(() => {
-    if (state !== 'confirming') return;
+    if (!completed) return;
     let tries = 0;
     const timer = window.setInterval(() => {
       tries += 1;
@@ -34,44 +80,49 @@ export function ProCheckout({ config }: { config: PaddleCheckoutConfig }) {
       if (tries >= REFRESH_TRIES) window.clearInterval(timer);
     }, REFRESH_EVERY_MS);
     return () => window.clearInterval(timer);
-  }, [state, queryClient]);
+  }, [completed, queryClient]);
 
-  async function open(priceId: string) {
-    if (accessToken === null) return;
-    setState('opening');
-    try {
-      const [paddle, me] = await Promise.all([
-        loadPaddle(config),
-        apiFetch<{ sub: string }>('/me', accessToken),
-      ]);
-      paddle.Checkout.open({
-        items: [{ priceId, quantity: 1 }],
-        customData: { userId: me.sub },
-        settings: { displayMode: 'overlay' },
-      });
-      setState('idle');
-    } catch {
-      setState('failed');
-    }
+  if (completed) {
+    return (
+      <p className="notice">
+        {alreadyPro ? (
+          <>
+            You're on Pro. <Link to="/projects">Back to your projects</Link>.
+          </>
+        ) : (
+          'Thanks! Your account switches to Pro in a few seconds.'
+        )}
+      </p>
+    );
   }
 
-  if (state === 'confirming') {
-    return <p className="notice">Thanks! Your account switches to Pro in a few seconds.</p>;
+  if (account.data === undefined) {
+    return <p className="muted">{account.error ? 'Could not load your plan.' : 'Loading…'}</p>;
+  }
+
+  if (alreadyPro) {
+    return (
+      <p className="notice">
+        You already have Pro. <Link to="/account">Go to your account</Link> to manage billing.
+      </p>
+    );
   }
 
   return (
-    <div>
-      <p>Pro gives you 100 projects, 25 walls per project, 500 posters per project and 1,000 of your own images.</p>
-      <p>
-        <button type="button" className="btn--primary" disabled={state === 'opening'} onClick={() => void open(config.monthlyPriceId)}>
-          Go Pro for $4 a month
-        </button>{' '}
-        <button type="button" disabled={state === 'opening'} onClick={() => void open(config.yearlyPriceId)}>
-          Or $36 a year
+    <>
+      <div className="checkout__plans" role="group" aria-label="Billing period">
+        <button type="button" className="btn--tab" aria-pressed={plan === 'monthly'} onClick={() => onPlanChange('monthly')}>
+          Monthly, $4
         </button>
-      </p>
-      {state === 'failed' && <p className="muted">Checkout couldn't open. Try again in a moment.</p>}
-      <p className="muted">Prices in US dollars. Sales tax or VAT is added at checkout where it applies.</p>
-    </div>
+        <button type="button" className="btn--tab" aria-pressed={plan === 'yearly'} onClick={() => onPlanChange('yearly')}>
+          Yearly, $36 <span className="tag">3 months free</span>
+        </button>
+      </div>
+      {failed && <p className="notice notice--alert">Checkout couldn't load. Refresh the page to try again.</p>}
+      <div className="checkout">
+        <CheckoutSummary data={data} />
+        <div className={CHECKOUT_FRAME_CLASS} />
+      </div>
+    </>
   );
 }

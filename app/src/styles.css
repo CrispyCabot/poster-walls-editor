@@ -1218,3 +1218,72 @@ button:disabled {
     padding: 12px 20px;
   }
 }
+
+/* --- checkout --------------------------------------------------------------
+   Paddle's inline frame needs at least 312px, so it sits without card padding
+   on phones. Its own colours are set in Paddle (docs/paddle-checkout-styles.json).
+   ------------------------------------------------------------------------- */
+
+.page--checkout {
+  max-width: 1040px;
+}
+
+.checkout__plans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.checkout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.checkout__summary p {
+  margin: 0 0 8px;
+}
+
+.checkout__item {
+  margin-bottom: 12px;
+}
+
+.checkout__product {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  text-transform: var(--display-transform);
+  letter-spacing: var(--display-tracking);
+}
+
+.checkout__totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+  padding-top: 12px;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.checkout__totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkout__total {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.checkout__frame {
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .checkout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    align-items: start;
+  }
+}

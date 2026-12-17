@@ -1,34 +1,42 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useScreenView } from '../analytics.js';
-import { loadPaddle } from '../billing/loadPaddle.js';
+import { checkoutPlan, type CheckoutPlan } from '../billing/checkoutPlan.js';
 import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
+import { PaymentLinkCheckout } from '../billing/PaymentLinkCheckout.js';
+import { ProCheckout } from '../billing/ProCheckout.js';
+import { RequireAuth } from '../components/RequireAuth.js';
 
-/** Paddle's default payment link: links in Paddle's emails open checkout here. */
+/** Buying Pro, and Paddle's default payment link for the `_ptxn` links in its emails. */
 export function Checkout() {
   useScreenView('checkout');
   const config = useMemo(() => paddleCheckoutConfig(), []);
-  const [failed, setFailed] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const paymentLink = params.has('_ptxn');
 
-  useEffect(() => {
-    if (config !== null) loadPaddle(config).catch(() => setFailed(true));
-  }, [config]);
+  function changePlan(plan: CheckoutPlan) {
+    setParams({ plan }, { replace: true });
+  }
 
   return (
-    <div className="page">
+    <div className="page page--checkout">
       <div className="pagehead">
-        <h1>Checkout</h1>
+        <h1>{paymentLink ? 'Checkout' : 'Go Pro'}</h1>
       </div>
-      <p>
-        {config === null
-          ? 'Checkout is not available yet.'
-          : failed
-            ? "Checkout couldn't load. Refresh the page to try again."
-            : 'Your checkout opens on this page.'}
-      </p>
-      <p>
-        <Link to="/account">Go to your account</Link>
-      </p>
+      {config === null ? (
+        <>
+          <p>Checkout is not available yet.</p>
+          <p>
+            <Link to="/account">Go to your account</Link>
+          </p>
+        </>
+      ) : paymentLink ? (
+        <PaymentLinkCheckout config={config} />
+      ) : (
+        <RequireAuth>
+          <ProCheckout config={config} plan={checkoutPlan(params.get('plan'))} onPlanChange={changePlan} />
+        </RequireAuth>
+      )}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { PLAN_NAMES, countOf } from '../api/planLabels.js';
 import { useAccount } from '../api/queries.js';
 import { ManageBilling } from '../billing/ManageBilling.js';
 import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
-import { ProCheckout } from '../billing/ProCheckout.js';
+import { GoPro } from '../billing/GoPro.js';
 import { AccountDataSummary } from '../components/AccountDataSummary.js';
 import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
 
@@ -36,7 +36,7 @@ export function Account() {
         )}
         {summary?.billing != null && <ManageBilling billing={summary.billing} />}
         {summary !== undefined && summary.plan === 'free' && checkout !== null && (
-          <ProCheckout config={checkout} />
+          <GoPro />
         )}
         {summary !== undefined && summary.plan === 'free' && checkout === null && (
           <p className="muted">
