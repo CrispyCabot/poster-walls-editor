@@ -30,6 +30,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+        env:
+          VITE_SITE_URL: https://poster-editor.invalid
+          VITE_API_URL: https://api.invalid
       - run: npx cdk synth --quiet
         working-directory: infrastructure
 
