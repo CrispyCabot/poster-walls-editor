@@ -3,8 +3,9 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 from mark import draw_mark, render, DARK, INK
 
-out, res = sys.argv[1], sys.argv[2]
+out, res, web = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(out, exist_ok=True)
+os.makedirs(web, exist_ok=True)
 BG = DARK + (255,)
 SOFT = (143, 141, 138)
 
@@ -62,3 +63,8 @@ for folder in sorted(os.listdir(res)):
     mark = render(side, (0, 0, 0, 0), 0.9)
     splash.paste(mark, ((sw - side) // 2, (sh - side) // 2), mark)
     splash.save(path)
+
+tab = render(256, BG, 0.78)
+tab.putalpha(rounded(256))
+tab.save(f"{web}/favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+render(180, BG, 0.66).convert("RGB").save(f"{web}/apple-touch-icon.png")
