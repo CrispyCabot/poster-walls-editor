@@ -432,7 +432,7 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
   rotates, at most 5 minutes old) and answers 401 on failure, 404 while no
   secret is configured. Handles every `subscription.*` event from its full
   subscription entity; other events get 200 `{ handled: false }`. The user
-  comes from `custom_data.userId`, which the checkout sets to the Cognito sub
+  comes from `custom_data.userId`, which the checkout transaction carries
   and Paddle copies onto the subscription. Events for other products (not
   `PADDLE_PRO_PRODUCT_ID`) are ignored, because one Paddle account can sell
   several apps.
@@ -440,6 +440,12 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
   same subscription, and never lets another subscription's end demote a live
   one. Writes are conditional on the record read (`dynamoBillingDb`); after
   two lost races the webhook answers 409 and Paddle retries.
+- **Checkout transaction**: `POST /billing/checkout` with `{ priceId }` (one
+  of `PADDLE_PRICE_MONTHLY` and `PADDLE_PRICE_YEARLY`, else 400
+  `unknown_price`) creates a draft transaction with `custom_data.userId` and
+  `checkout.url` set to this app's `/checkout` (`createCheckoutTransaction`),
+  so Paddle's links for it open here rather than at the account's default
+  payment link, which other apps share. The API keys need `transaction.write`.
 - **Portal**: `POST /billing/portal` creates a customer portal session with
   the API key and returns `urls.general.overview`; never stored.
 - **Secrets**: `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET` GitHub secrets are
@@ -447,8 +453,8 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
   `/poster-walls-editor/paddle/*` (dev: `/poster-walls-editor-dev/paddle/*`)
   (only when they differ), so they stay out of the CloudFormation template.
   The Lambda reads them with `ssm:GetParameters` and caches them for 5 minutes
-  (`SECRETS_CACHE_MS`). `PADDLE_ENVIRONMENT` and `PADDLE_PRO_PRODUCT_ID` reach
-  the Lambda as environment variables at `cdk deploy`.
+  (`SECRETS_CACHE_MS`). `PADDLE_ENVIRONMENT`, `PADDLE_PRO_PRODUCT_ID` and both
+  price IDs reach the Lambda as environment variables at `cdk deploy`.
 - **SPA**: `paddleCheckoutConfig` returns null unless `VITE_PADDLE_CHECKOUT` is
   `true` and the client token and both price IDs are set. `/account` shows Free
   users "Go Pro" buttons to `/checkout?plan=monthly|yearly` and "Manage
@@ -457,7 +463,7 @@ Paddle Billing is the merchant of record. Code is in `api/src/billing/`,
   `loadPaddle` passes `INLINE_CHECKOUT_SETTINGS` to `Paddle.Initialize`, so
   the frame renders into the `.checkout__frame` div, in dark mode for the
   `metal` theme and light for `minimal`. Signed-in Free users get the plan
-  toggle (`updateCheckout` swaps the price) and `ProCheckout`; with `_ptxn` in
+  toggle (each plan opens its own transaction) and `ProCheckout`; with `_ptxn` in
   the URL (Paddle's emailed links, no sign-in) Paddle.js opens that transaction
   into the same frame by itself (`PaymentLinkCheckout`). Paddle requires an
   inline checkout to show the product, subtotal, tax, total and renewal terms

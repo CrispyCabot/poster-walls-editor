@@ -1,6 +1,8 @@
 import type { Hono, MiddlewareHandler } from 'hono';
+import { z } from 'zod';
 import type { AuthedEnv } from '../auth.js';
 import type { BillingDeps } from '../billing/BillingDeps.js';
+import { createCheckoutTransaction } from '../billing/createCheckoutTransaction.js';
 import { createPortalUrl } from '../billing/createPortalUrl.js';
 import { nextBilling } from '../billing/entitlement.js';
 import { parsePaddleEvent } from '../billing/parsePaddleEvent.js';
@@ -8,6 +10,8 @@ import { verifyPaddleSignature } from '../billing/verifyPaddleSignature.js';
 import { ApiError } from '../errors.js';
 
 export const PADDLE_WEBHOOK_PATH = '/billing/paddle/webhook';
+
+const CheckoutRequestSchema = z.object({ priceId: z.string() });
 
 export function registerBillingRoutes(app: Hono<AuthedEnv>, requireAuth: MiddlewareHandler, deps: BillingDeps): void {
   app.post(PADDLE_WEBHOOK_PATH, async (c) => {
@@ -49,6 +53,19 @@ export function registerBillingRoutes(app: Hono<AuthedEnv>, requireAuth: Middlew
       }
     }
     throw new ApiError(409, 'conflict', 'Billing changed during the update');
+  });
+
+  app.post('/billing/checkout', requireAuth, async (c) => {
+    const { priceId } = CheckoutRequestSchema.parse(await c.req.json());
+    if (!deps.settings.priceIds.includes(priceId)) throw new ApiError(400, 'unknown_price', 'That price is not for sale.');
+    const { apiKey } = await deps.secrets();
+    if (apiKey === null) throw new ApiError(503, 'billing_unavailable', 'Billing is not available right now.');
+    try {
+      return c.json({ transactionId: await createCheckoutTransaction(deps.settings, apiKey, priceId, c.get('user').sub, deps.fetch) });
+    } catch (err) {
+      console.error('paddle checkout transaction failed', err);
+      throw new ApiError(503, 'billing_unavailable', 'Billing is not available right now.');
+    }
   });
 
   app.post('/billing/portal', requireAuth, async (c) => {

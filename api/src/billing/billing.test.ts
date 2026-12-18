@@ -92,7 +92,7 @@ function billingApp(options: { webhookSecret?: string | null; apiKey?: string | 
         apiKey: options.apiKey === undefined ? 'pdl_sdbx_apikey' : options.apiKey,
         webhookSecret: options.webhookSecret === undefined ? SECRET : options.webhookSecret,
       }),
-      settings: { environment: 'sandbox', proProductId: PRODUCT },
+      settings: { environment: 'sandbox', proProductId: PRODUCT, priceIds: [], checkoutUrl: 'https://example.test/checkout' },
       now: () => NOW,
       ...(options.fetch ? { fetch: options.fetch } : {}),
     },

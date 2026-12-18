@@ -163,6 +163,8 @@ export class MainStack extends Stack {
 
     api.fn.addEnvironment('PADDLE_ENVIRONMENT', process.env.PADDLE_ENVIRONMENT === 'production' ? 'production' : 'sandbox');
     api.fn.addEnvironment('PADDLE_PRO_PRODUCT_ID', process.env.PADDLE_PRO_PRODUCT_ID ?? '');
+    api.fn.addEnvironment('PADDLE_PRICE_MONTHLY', process.env.PADDLE_PRICE_MONTHLY ?? '');
+    api.fn.addEnvironment('PADDLE_PRICE_YEARLY', process.env.PADDLE_PRICE_YEARLY ?? '');
     api.fn.addEnvironment('PADDLE_API_KEY_PARAMETER', paddle.apiKey);
     api.fn.addEnvironment('PADDLE_WEBHOOK_SECRET_PARAMETER', paddle.webhookSecret);
     api.fn.addToRolePolicy(

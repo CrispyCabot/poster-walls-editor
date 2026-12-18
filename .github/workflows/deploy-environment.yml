@@ -78,6 +78,8 @@ jobs:
           STACK_NAME: ${{ inputs.stack-name }}
           PADDLE_ENVIRONMENT: ${{ vars.PADDLE_ENVIRONMENT }}
           PADDLE_PRO_PRODUCT_ID: ${{ vars.PADDLE_PRO_PRODUCT_ID }}
+          PADDLE_PRICE_MONTHLY: ${{ vars.PADDLE_PRICE_MONTHLY }}
+          PADDLE_PRICE_YEARLY: ${{ vars.PADDLE_PRICE_YEARLY }}
 
       # Phase 2 — read outputs, build the SPA against them, publish.
       - name: Read stack outputs

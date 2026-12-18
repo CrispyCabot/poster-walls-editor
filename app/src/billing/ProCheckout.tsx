@@ -28,31 +28,29 @@ export function ProCheckout({
   const account = useAccount();
   const queryClient = useQueryClient();
   const { data, completed } = useCheckoutEvents();
-  const [paddle, setPaddle] = useState<PaddleJs | null>(null);
   const [failed, setFailed] = useState(false);
   const priceId = priceIdFor(config, plan);
-  const shownPriceId = useRef(priceId);
-  // Read by the open effect, so a token refresh or plan switch doesn't reopen a checkout being filled in.
-  const latest = useRef({ accessToken, priceId });
-  latest.current = { accessToken, priceId };
+  // Read by the open effect, so a token refresh doesn't reopen a checkout being filled in.
+  const latestToken = useRef(accessToken);
+  latestToken.current = accessToken;
   const alreadyPro = account.data?.plan === 'pro';
   const free = account.data?.plan === 'free';
 
+  // Each plan gets its own transaction, created by the API with this app's checkout URL.
   useEffect(() => {
-    const token = latest.current.accessToken;
+    const token = latestToken.current;
     if (!free || token === null) return;
     let active = true;
     let opened: PaddleJs | null = null;
-    Promise.all([loadPaddle(config), apiFetch<{ sub: string }>('/me', token)]).then(
-      ([loaded, me]) => {
+    setFailed(false);
+    Promise.all([
+      loadPaddle(config),
+      apiFetch<{ transactionId: string }>('/billing/checkout', token, { method: 'POST', body: JSON.stringify({ priceId }) }),
+    ]).then(
+      ([loaded, { transactionId }]) => {
         if (!active) return;
-        shownPriceId.current = latest.current.priceId;
-        loaded.Checkout.open({
-          items: [{ priceId: shownPriceId.current, quantity: 1 }],
-          customData: { userId: me.sub },
-        });
+        loaded.Checkout.open({ transactionId });
         opened = loaded;
-        setPaddle(loaded);
       },
       () => {
         if (active) setFailed(true);
@@ -62,13 +60,7 @@ export function ProCheckout({
       active = false;
       opened?.Checkout.close();
     };
-  }, [config, free]);
-
-  useEffect(() => {
-    if (paddle === null || priceId === shownPriceId.current) return;
-    shownPriceId.current = priceId;
-    paddle.Checkout.updateCheckout({ items: [{ priceId, quantity: 1 }] });
-  }, [paddle, priceId]);
+  }, [config, free, priceId]);
 
   // Pro arrives by webhook a few seconds after Paddle reports the payment.
   useEffect(() => {

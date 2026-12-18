@@ -1,4 +1,3 @@
-import type { PaddleCheckoutItemInput } from './PaddleCheckoutItemInput.js';
 import type { PaddleCheckoutSettings } from './PaddleCheckoutSettings.js';
 import type { PaddleEvent } from './PaddleEvent.js';
 
@@ -11,8 +10,7 @@ export interface PaddleJs {
     eventCallback: (event: PaddleEvent) => void;
   }): void;
   Checkout: {
-    open(options: { items: PaddleCheckoutItemInput[]; customData: Record<string, string> }): void;
-    updateCheckout(options: { items: PaddleCheckoutItemInput[] }): void;
+    open(options: { transactionId: string }): void;
     close(): void;
   };
 }

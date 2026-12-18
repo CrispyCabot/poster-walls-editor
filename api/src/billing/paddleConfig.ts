@@ -9,6 +9,8 @@ export function paddleSettings(env: NodeJS.ProcessEnv = process.env): PaddleSett
   return {
     environment: env.PADDLE_ENVIRONMENT === 'production' ? 'production' : 'sandbox',
     proProductId: product === undefined || product === '' ? null : product,
+    priceIds: [env.PADDLE_PRICE_MONTHLY, env.PADDLE_PRICE_YEARLY].filter((id): id is string => id !== undefined && id !== ''),
+    checkoutUrl: `${env.WEB_ORIGIN}/checkout`,
   };
 }
 
