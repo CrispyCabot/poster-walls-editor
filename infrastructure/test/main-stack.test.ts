@@ -2,6 +2,7 @@ import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { PRODUCTION } from '../lib/environments.js';
+import { PRERENDERED_PATHS_CODE } from '../lib/constructs/web.js';
 import { MainStack } from '../lib/main-stack.js';
 
 let cached: Template | undefined;
@@ -106,6 +107,21 @@ describe('web hosting', () => {
           }),
         ]),
       }),
+    });
+  });
+
+  it('sends page paths to their prerendered HTML and leaves files alone', () => {
+    const handler = new Function(`${PRERENDERED_PATHS_CODE}; return handler;`)() as (event: {
+      request: { uri: string };
+    }) => { uri: string };
+    const rewrite = (uri: string) => handler({ request: { uri } }).uri;
+    expect(rewrite('/')).toBe('/_pages/index.html');
+    expect(rewrite('/pricing')).toBe('/_pages/pricing.html');
+    expect(rewrite('/guides/frame-spacing/')).toBe('/_pages/guides/frame-spacing.html');
+    expect(rewrite('/assets/index.js')).toBe('/assets/index.js');
+    expect(rewrite('/robots.txt')).toBe('/robots.txt');
+    synth().hasResourceProperties('AWS::CloudFront::Function', {
+      Name: 'poster-walls-editor-prerendered-paths',
     });
   });
 

@@ -22,6 +22,11 @@ import { Account } from './routes/Account.js';
 import { AndroidApp } from './routes/AndroidApp.js';
 import { DeleteAccount } from './routes/DeleteAccount.js';
 import { Help } from './routes/Help.js';
+import { FrameSpacing } from './routes/guides/FrameSpacing.js';
+import { Guides } from './routes/guides/Guides.js';
+import { HangingHeight } from './routes/guides/HangingHeight.js';
+import { PlanGalleryWall } from './routes/guides/PlanGalleryWall.js';
+import { FRAME_SPACING, HANGING_HEIGHT, PLAN_A_GALLERY_WALL } from './routes/guides/guideList.js';
 import { Home } from './routes/Home.js';
 import { OfflineProjects } from './routes/OfflineProjects.js';
 import { Pricing } from './routes/Pricing.js';
@@ -70,6 +75,10 @@ const router = createBrowserRouter([
       { path: '/delete-account', element: <DeleteAccount /> },
       { path: '/pricing', element: <Pricing /> },
       { path: '/help', element: <Help /> },
+      { path: '/guides', element: <Guides /> },
+      { path: PLAN_A_GALLERY_WALL.path, element: <PlanGalleryWall /> },
+      { path: FRAME_SPACING.path, element: <FrameSpacing /> },
+      { path: HANGING_HEIGHT.path, element: <HangingHeight /> },
       { path: '/android', element: isNativeApp ? <Navigate to="/" replace /> : <AndroidApp /> },
       {
         path: '/account',

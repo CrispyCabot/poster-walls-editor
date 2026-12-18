@@ -4,6 +4,7 @@ import { AiAssistantPanel } from '../components/AiAssistantPanel.js';
 import { paddleCheckoutConfig } from '../billing/checkoutConfig.js';
 import { COPYRIGHT_URL, PRIVACY_URL, REFUNDS_URL } from '../components/legalLinks.js';
 import { SupportEmail } from '../components/SupportEmail.js';
+import { GuideLinks } from './guides/GuideLinks.js';
 
 export function Help() {
   useScreenView('help');
@@ -47,6 +48,9 @@ export function Help() {
           the nearest 1/16" unless you pick a coarser step.
         </li>
       </ol>
+
+      <h2>Gallery wall guides</h2>
+      <GuideLinks />
 
       <h2>Plans and limits</h2>
       <p>

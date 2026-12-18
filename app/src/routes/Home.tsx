@@ -1,9 +1,10 @@
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { useScreenView } from '../analytics.js';
 import { useProjectPreviews } from '../api/queries.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { BrowseProjects } from '../components/BrowseProjects.js';
 import { ProjectCard } from '../components/ProjectCard.js';
+import { Welcome } from './Welcome.js';
 
 /**
  * How many of your own projects the home page shows.
@@ -65,7 +66,6 @@ function YourProjects() {
 
 export function Home() {
   const { status } = useAuth();
-  const navigate = useNavigate();
   useScreenView('home');
 
   if (status === 'loading') return <p className="notice">Loading…</p>;
@@ -73,22 +73,7 @@ export function Home() {
   if (status === 'signed-out') {
     return (
       <div className="page">
-        <div className="gate">
-          <h1>Plan the wall before you drill it.</h1>
-          <p>
-            Enter a wall's real dimensions, mark what is already on it, and lay
-            out your frames to scale.
-          </p>
-          <div className="gate__actions">
-            <button type="button" className="btn--primary" onClick={() => void navigate('/sign-in')}>
-              Sign in
-            </button>
-            <button type="button" onClick={() => void navigate('/sign-in?mode=signup')}>
-              Create an account
-            </button>
-          </div>
-        </div>
-
+        <Welcome />
         {/* Browsing needs no account, so the gate does not hide it. */}
         <BrowseProjects />
       </div>

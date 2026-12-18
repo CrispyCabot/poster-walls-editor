@@ -16,10 +16,14 @@ function required(name: string, value: string | undefined): string {
   return value;
 }
 
+export function apiUrl(): string {
+  return required('VITE_API_URL', import.meta.env.VITE_API_URL).replace(/\/$/, '');
+}
+
 export function loadConfig(origin: string): AppConfig {
   const env = import.meta.env;
   return {
-    apiUrl: required('VITE_API_URL', env.VITE_API_URL).replace(/\/$/, ''),
+    apiUrl: apiUrl(),
     userPoolId: required('VITE_USER_POOL_ID', env.VITE_USER_POOL_ID),
     userPoolClientId: required('VITE_USER_POOL_CLIENT_ID', env.VITE_USER_POOL_CLIENT_ID),
     // Images are served by CloudFront. Locally there is no such route, so the

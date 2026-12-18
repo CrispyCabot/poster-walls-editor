@@ -1110,6 +1110,11 @@ button:disabled {
   gap: 10px;
 }
 
+.gate p.gate__more {
+  margin: 20px 0 0;
+  font-size: 0.9rem;
+}
+
 .cba-root,
 .agc-root {
   --cba-accent: var(--accent);

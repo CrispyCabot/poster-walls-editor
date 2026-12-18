@@ -9,6 +9,7 @@ export function SiteFooter() {
     <footer className="sitefooter">
       {!isNativeApp && <Link to="/pricing">Pricing</Link>}
       {!isNativeApp && <Link to="/android">Android app</Link>}
+      <Link to="/guides">Guides</Link>
       <Link to="/help">Help</Link>
       <a href={TERMS_URL}>Terms</a>
       <a href={REFUNDS_URL}>Refunds</a>

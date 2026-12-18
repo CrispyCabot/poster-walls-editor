@@ -249,7 +249,8 @@ notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
 - `/pricing` and `/help` are public pages. Their first drafts are in
   CrispyCabot/chrisbridewell-app-monetization `docs/site-pages/`; the published
   pages are now the source of truth. Both state the plan limits as text, so a
-  change to `api/src/limits/plans.ts` must update them too.
+  change to `api/src/limits/plans.ts` must update them too, and `llms.txt`
+  (`app/src/seo/siteFiles.ts`).
 - Every note that says a Free plan limit was reached (walls, posters, uploaded
   images, projects, read-only projects, and API `limit_reached` errors) ends
   with `UpgradeHint`, a link to `/account` (nothing in the Android app). That page shows the Paddle checkout
@@ -260,8 +261,8 @@ notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
   and Help shows its Billing section (upgrade, Manage billing, paddle.net,
   refunds, Paddle as Merchant of Record); with it off, Pricing tags Pro "Coming
   soon" and Help has no Billing section. Prices are written out as text in
-  Pricing, Help and `GoPro`, so a price change updates all three and both
-  Paddle accounts.
+  Pricing, Help and `GoPro`, so a price change updates all three, both
+  Paddle accounts and `billing/proPrices.ts` (llms.txt and the JSON-LD).
 - Google Analytics runs behind the shared consent banner from
   `@chrisbridewell/analytics`; see `docs/analytics.md`. The footer's Cookie
   settings link reopens it. A change to what is collected updates the privacy
@@ -269,10 +270,42 @@ notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
 - `/android` (website only; the app redirects it to `/`) gives the three closed
   testing steps: join the testers group, opt in, install. Its links are in
   `components/androidAppLinks.ts`, and the footer links it on the website.
-- `SiteFooter` links Pricing, Help and the shared Terms, Refunds, Privacy and
+- `SiteFooter` links Pricing, Guides, Help and the shared Terms, Refunds, Privacy and
   Copyright pages on chrisbridewell.dev (`components/legalLinks.ts`) on every
   route. The sign-in and sign-up screen links Terms and Privacy. Paddle's
   domain review needs these links.
+
+## Search and AI discoverability
+
+- `app/src/seo/publicPages.tsx` lists the public pages (`/`, `/pricing`,
+  `/help`, `/android`, `/guides` and the guides in
+  `routes/guides/guideList.ts`) with their titles and descriptions. A new
+  public page goes there and in `main.tsx`.
+- `npm run build` in `app` builds the SPA, then an SSR build of
+  `src/prerender/entry.tsx` into `dist-prerender/`, then
+  `scripts/prerender.mjs` writes `dist/_pages/<path>.html` for each public
+  page (the SPA's `index.html` with the page's HTML in `#root`, its title,
+  description, canonical and Open Graph tags, and the `SoftwareApplication`
+  JSON-LD on `/`) plus `robots.txt`, `sitemap.xml` and `llms.txt`
+  (`seo/siteFiles.ts`). It needs `VITE_SITE_URL` (the deploy passes the
+  stack's `WebUrl`) and `VITE_API_URL`. `createRoot` replaces the
+  prerendered HTML when the SPA starts.
+- The SSR build swaps `@chrisbridewell/analytics` for
+  `src/prerender/analyticsStub.tsx` (`vite.config.ts`), because the package
+  reads `window` on import. Anything a public page renders must not touch
+  `window` while rendering.
+- The CloudFront Function `<prefix>-prerendered-paths` (`web.ts`,
+  `PRERENDERED_PATHS_CODE`) rewrites `/` to `/_pages/index.html` and any path
+  without a dot to `/_pages<path>.html`. A path with no prerendered file gets
+  S3's 403, which the error response turns into the plain `index.html`, so
+  signed-in routes and project links never flash a public page.
+- `robots.txt` lets every crawler in, naming the AI ones (GPTBot,
+  OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User,
+  PerplexityBot, Google-Extended), keeps them out of `/account`, `/checkout`,
+  `/delete-account` and `/sign-in`, and points at the sitemap. Dev serves the
+  same files but its `X-Robots-Tag: noindex` header keeps it out of indexes.
+- The sitemap is `https://poster-editor.chrisbridewell.dev/sitemap.xml`,
+  submitted by hand in Google Search Console and Bing Webmaster Tools.
 
 ## Data export
 

@@ -81,6 +81,7 @@ export class MainStack extends Stack {
     }
 
     const web = new WebConstruct(this, 'Web', {
+      resourcePrefix: environment.resourcePrefix,
       isProduction,
       ...(certificate === undefined
         ? {}

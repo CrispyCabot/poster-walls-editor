@@ -103,6 +103,7 @@ jobs:
         run: npm run build --workspace @pwe/app
         env:
           VITE_API_URL: ${{ steps.outputs.outputs.api_url }}
+          VITE_SITE_URL: ${{ steps.outputs.outputs.web_url }}
           VITE_USER_POOL_ID: ${{ steps.outputs.outputs.user_pool_id }}
           VITE_USER_POOL_CLIENT_ID: ${{ steps.outputs.outputs.client_id }}
           VITE_GA_MEASUREMENT_ID: ${{ inputs.analytics && (vars.GA_MEASUREMENT_ID || vars.FIREBASE_MEASUREMENT_ID || secrets.FIREBASE_MEASUREMENT_ID) || '' }}

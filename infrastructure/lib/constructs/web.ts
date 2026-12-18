@@ -9,7 +9,15 @@ import { Construct } from 'constructs';
 /** Image requests one IP may make in five minutes before CloudFront answers 429. */
 export const IMAGE_REQUESTS_PER_5_MIN = 500;
 
+export const PRERENDERED_PATHS_CODE = `function handler(event) {
+  var request = event.request;
+  if (request.uri === '/') request.uri = '/_pages/index.html';
+  else if (request.uri.indexOf('.') === -1) request.uri = '/_pages' + request.uri.replace(/\\/$/, '') + '.html';
+  return request;
+}`;
+
 export interface WebConstructProps {
+  readonly resourcePrefix: string;
   /**
    * Production keeps uploads through a stack delete and rate-limits image
    * requests with WAF (about $6 a month). Dev's uploads are disposable, it
@@ -109,6 +117,9 @@ export class WebConstruct extends Construct {
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(this.webBucket as s3.IBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        functionAssociations: [
+          { function: this.prerenderedPaths(props.resourcePrefix), eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+        ],
         ...noIndex,
       },
       additionalBehaviors: {
@@ -148,6 +159,15 @@ export class WebConstruct extends Construct {
           ttl: Duration.minutes(5),
         },
       ],
+    });
+  }
+
+  // Serves app/dist/_pages/<path>.html for page paths; one that has none falls back to the SPA's index.html.
+  private prerenderedPaths(resourcePrefix: string): cloudfront.Function {
+    return new cloudfront.Function(this, 'PrerenderedPaths', {
+      functionName: `${resourcePrefix}-prerendered-paths`,
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(PRERENDERED_PATHS_CODE),
     });
   }
 
