@@ -81,6 +81,8 @@ export class ApiConstruct extends Construct {
         TABLE_NAME: props.table.tableName,
         EXPORT_MAX_PROJECTS: String(props.limits.exportMaxProjects),
         EXPORT_MAX_BYTES: String(props.limits.exportMaxBytes),
+        FEEDBACK_HOURLY_LIMIT: String(props.limits.feedbackHourlyLimit),
+        FEEDBACK_DAILY_LIMIT: String(props.limits.feedbackDailyLimit),
         NODE_OPTIONS: '--enable-source-maps',
       },
       bundling: {

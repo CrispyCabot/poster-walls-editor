@@ -22,6 +22,11 @@ export const SHARED_ACCOUNT_DELETION_FUNCTION = 'account-deletion';
 /** The shared pool's web client for this app, defined in chrisbridewell-infrastructure. */
 export const SHARED_POOL_WEB_CLIENT_ID = '5gpb7s7ma6jv08rvag4q5fn6a8';
 
+/** chrisbridewell.dev is a verified SES identity in chrisbridewell-infrastructure, which forwards support@ to the owner. */
+const FEEDBACK_DOMAIN = 'chrisbridewell.dev';
+const FEEDBACK_FROM_ADDRESS = `feedback@${FEEDBACK_DOMAIN}`;
+const FEEDBACK_TO = `support@${FEEDBACK_DOMAIN}`;
+
 /** SecureString parameters written by the deploy workflow from the PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET secrets. */
 export function paddleParameters(environment: AppEnvironment): { apiKey: string; webhookSecret: string } {
   return {
@@ -173,6 +178,16 @@ export class MainStack extends Stack {
         resources: [paddle.apiKey, paddle.webhookSecret].map((name) =>
           this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: name.slice(1) }),
         ),
+      }),
+    );
+
+    api.fn.addEnvironment('FEEDBACK_FROM', `Poster Walls <${FEEDBACK_FROM_ADDRESS}>`);
+    api.fn.addEnvironment('FEEDBACK_TO', FEEDBACK_TO);
+    api.fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ses:SendEmail'],
+        resources: [this.formatArn({ service: 'ses', resource: 'identity', resourceName: FEEDBACK_DOMAIN })],
+        conditions: { StringEquals: { 'ses:FromAddress': FEEDBACK_FROM_ADDRESS } },
       }),
     );
 

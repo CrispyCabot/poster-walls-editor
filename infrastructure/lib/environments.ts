@@ -19,6 +19,8 @@ export const PRODUCTION: AppEnvironment = {
     accountPurgeReservedConcurrency: 2,
     exportMaxProjects: 100,
     exportMaxBytes: 4_000_000,
+    feedbackHourlyLimit: 5,
+    feedbackDailyLimit: 100,
   },
 };
 
@@ -36,5 +38,7 @@ export const DEV: AppEnvironment = {
     accountPurgeReservedConcurrency: 1,
     exportMaxProjects: 25,
     exportMaxBytes: 4_000_000,
+    feedbackHourlyLimit: 5,
+    feedbackDailyLimit: 20,
   },
 };

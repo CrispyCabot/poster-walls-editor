@@ -275,6 +275,13 @@ notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
   route. The sign-in and sign-up screen links Terms and Privacy. Paddle's
   domain review needs these links.
 
+## Feedback
+
+The footer's Feedback link opens `/feedback` (`app/src/routes/Feedback.tsx`), which asks for the sender's email and a message (`FeedbackRequestSchema`, at most `FEEDBACK_MESSAGE_MAX` characters) and posts `POST /feedback`, signed in or not.
+
+- `api/src/routes/feedback.ts` emails it with SES (`sesFeedbackEmail`) from `feedback@chrisbridewell.dev` to `support@chrisbridewell.dev`, with the sender's email as Reply-To and their account id when signed in. chrisbridewell-infrastructure verifies chrisbridewell.dev in SES and forwards support@ to the owner's inbox, so the inbox address never appears here. The Lambda may only send from that one address (`FEEDBACK_*` constants in `infrastructure/lib/main-stack.ts`).
+- Rate limits: a client address may send `feedbackHourlyLimit` messages an hour (5 in both environments) and the app `feedbackDailyLimit` a day (prd 100, dev 20), from `EnvironmentLimits`. Each message records a `FEEDBACK#<sha256 of the address>` entry and a `FEEDBACK#ALL` entry, both expiring after a day; the address itself is never stored. In Lambda the address comes from API Gateway's request context (`clientAddress` in `FeedbackDeps`); tests inject their own.
+
 ## Search and AI discoverability
 
 - `app/src/seo/publicPages.tsx` lists the public pages (`/`, `/pricing`,

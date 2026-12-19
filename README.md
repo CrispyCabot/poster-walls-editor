@@ -199,7 +199,8 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 Production and dev values are in `infrastructure/lib/environments.ts`. The
 numbers below are production's; dev allows 5 requests a second (burst 10), 2
 API Lambda copies, 100 read and 50 write units, 1 account deletion at a
-time, and exports of at most 25 projects. The kill switch covers dev too.
+time, exports of at most 25 projects and 20 feedback messages a day. The kill
+switch covers dev too.
 
 - API Gateway throttles to 50 requests a second (burst 100) across the API.
 - The API Lambda has reserved concurrency of 10 (`apiReservedConcurrency`), so
@@ -211,6 +212,9 @@ time, and exports of at most 25 projects. The kill switch covers dev too.
   (`MAX_REQUEST_BODY_BYTES` in `api/src/requestBodyLimit.ts`). A wall's 500
   placements are about 45 KB; a Move to new project copy of a large Pro
   project is the biggest body and can pass the limit; images never pass through the API.
+- `POST /feedback` (the footer's Feedback page) takes 5 messages an hour from
+  one address (`feedbackHourlyLimit`) and 100 a day in all
+  (`feedbackDailyLimit`), and each message is at most 4,000 characters.
 - The table and its `GSI1` index are capped at 1,000 read and 500 write
   request units a second (`tableMaxReadRequestUnits` and
   `tableMaxWriteRequestUnits`).

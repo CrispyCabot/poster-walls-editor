@@ -11,6 +11,7 @@ export function SiteFooter() {
       {!isNativeApp && <Link to="/android">Android app</Link>}
       <Link to="/guides">Guides</Link>
       <Link to="/help">Help</Link>
+      <Link to="/feedback">Feedback</Link>
       <a href={TERMS_URL}>Terms</a>
       <a href={REFUNDS_URL}>Refunds</a>
       <a href={PRIVACY_URL}>Privacy</a>

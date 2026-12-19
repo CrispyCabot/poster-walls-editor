@@ -21,6 +21,7 @@ import { SiteFooter } from './components/SiteFooter.js';
 import { Account } from './routes/Account.js';
 import { AndroidApp } from './routes/AndroidApp.js';
 import { DeleteAccount } from './routes/DeleteAccount.js';
+import { Feedback } from './routes/Feedback.js';
 import { Help } from './routes/Help.js';
 import { FrameSpacing } from './routes/guides/FrameSpacing.js';
 import { Guides } from './routes/guides/Guides.js';
@@ -75,6 +76,7 @@ const router = createBrowserRouter([
       { path: '/delete-account', element: <DeleteAccount /> },
       { path: '/pricing', element: <Pricing /> },
       { path: '/help', element: <Help /> },
+      { path: '/feedback', element: <Feedback /> },
       { path: '/guides', element: <Guides /> },
       { path: PLAN_A_GALLERY_WALL.path, element: <PlanGalleryWall /> },
       { path: FRAME_SPACING.path, element: <FrameSpacing /> },

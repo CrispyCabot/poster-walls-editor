@@ -15,6 +15,8 @@
  *   PROJECT#<projectId>   POSTER#<posterId>
  *   PROJECT#<projectId>   LAYOUT#<wallId>#<layoutId>
  *   SHARE#<token>         META
+ *   FEEDBACK#<addressHash> <isoTime>#<id>             (feedback log, expires)
+ *   FEEDBACK#ALL          <isoTime>#<id>              (feedback log, expires)
  */
 
 export const META = 'META';
@@ -54,6 +56,12 @@ export function imageSk(imageId: string): string {
 export function uploadSk(at: string, uploadId: string): string {
   return `${UPLOAD_SK_PREFIX}${at}#${uploadId}`;
 }
+
+export function feedbackAddressPk(addressHash: string): string {
+  return `FEEDBACK#${addressHash}`;
+}
+
+export const FEEDBACK_ALL_PK = 'FEEDBACK#ALL';
 
 export function layoutSk(wallId: string, layoutId: string): string {
   return `LAYOUT#${wallId}#${layoutId}`;

@@ -1,6 +1,7 @@
 import type {
   CreatePosterInput,
   CreateWallInput,
+  FeedbackRequest,
   Placement,
   Poster,
   Project,
@@ -13,7 +14,7 @@ import { useAuth } from '../auth/AuthProvider.js';
 import { getConfig } from '../config.js';
 import { megabytes } from './planLabels.js';
 import type { AccountSummary } from './AccountSummary.js';
-import { apiFetch } from './client.js';
+import { apiErrorFrom, apiFetch } from './client.js';
 import type { ProjectAccess } from './ProjectAccess.js';
 import { forgetProject } from '../offline/offlineStore.js';
 import { isNativeApp } from '../platform.js';
@@ -357,6 +358,20 @@ export function useBrowsePublic(query: BrowseQuery) {
         total: number;
         truncated: boolean;
       };
+    },
+  });
+}
+
+export function useSendFeedback() {
+  const token = useToken();
+  return useMutation({
+    mutationFn: async (request: FeedbackRequest) => {
+      const res = await fetch(`${getConfig().apiUrl}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token === null ? {} : { Authorization: `Bearer ${token}` }) },
+        body: JSON.stringify(request),
+      });
+      if (!res.ok) throw await apiErrorFrom(res);
     },
   });
 }

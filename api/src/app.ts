@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { getConnInfo } from 'hono/aws-lambda';
 import { cors } from 'hono/cors';
 import {
   type AuthedEnv,
@@ -15,6 +16,10 @@ import { paddleSettings, ssmPaddleSecrets } from './billing/paddleConfig.js';
 import { loadProjectContents } from './db/loadProjectContents.js';
 import { errorHandler, notFound } from './errors.js';
 import type { ExportDeps } from './export/ExportDeps.js';
+import type { FeedbackDeps } from './feedback/FeedbackDeps.js';
+import { dynamoFeedbackDb } from './feedback/dynamoFeedbackDb.js';
+import { readFeedbackSettings } from './feedback/readFeedbackSettings.js';
+import { sesFeedbackEmail } from './feedback/sesFeedbackEmail.js';
 import { readExportSettings } from './export/readExportSettings.js';
 import { requestBodyLimit } from './requestBodyLimit.js';
 import type { ImageStore } from './images/ImageStore.js';
@@ -32,6 +37,7 @@ import { defaultAdminDb, registerAdminRoutes } from './routes/admin.js';
 import { registerBillingRoutes } from './routes/billing.js';
 import { registerCopyRoutes } from './routes/copy.js';
 import { registerExportRoutes } from './routes/export.js';
+import { registerFeedbackRoutes } from './routes/feedback.js';
 import { registerImageRoutes } from './routes/images.js';
 import { type BrowseDb, defaultBrowseDb, registerBrowseRoutes } from './routes/browse.js';
 import { type PosterDb, defaultPosterDb, registerPosterRoutes } from './routes/posters.js';
@@ -52,6 +58,7 @@ export interface AppDeps {
   requestAccountDeletion?: RequestAccountDeletion;
   billing?: Partial<BillingDeps>;
   dataExport?: Partial<ExportDeps>;
+  feedback?: Partial<FeedbackDeps>;
   fetchImage?: ImageFetcher;
 }
 
@@ -120,6 +127,14 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
     settings: () => readExportSettings(),
     now: () => new Date(),
     ...deps.dataExport,
+  });
+  registerFeedbackRoutes(app, optionalAuth, {
+    db: dynamoFeedbackDb,
+    send: sesFeedbackEmail,
+    clientAddress: (c) => String(getConnInfo(c).remote.address),
+    settings: () => readFeedbackSettings(),
+    now: () => new Date(),
+    ...deps.feedback,
   });
   registerProjectRoutes(app, requireAuth, projectDb, guard);
   const wallDb = deps.wallDb ?? defaultWallDb;

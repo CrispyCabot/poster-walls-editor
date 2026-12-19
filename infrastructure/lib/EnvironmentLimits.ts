@@ -9,4 +9,8 @@ export interface EnvironmentLimits {
   readonly exportMaxProjects: number;
   /** Largest export body; Lambda's response payload limit is 6 MB including JSON escaping. */
   readonly exportMaxBytes: number;
+  /** Feedback messages one client address may send per hour. */
+  readonly feedbackHourlyLimit: number;
+  /** Feedback messages the whole app sends per day. */
+  readonly feedbackDailyLimit: number;
 }
