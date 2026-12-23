@@ -26,6 +26,8 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
   const walls = view.walls;
   const active = walls.find((w) => w.id === selected) ?? walls[0];
   const placements = active === undefined ? [] : (view.placementsByWall[active.id] ?? []);
+  const placedPosterIds = new Set(placements.map((p) => p.posterId));
+  const placedPosters = view.posters.filter((p) => placedPosterIds.has(p.id));
 
   return (
     <div className="page">
@@ -139,11 +141,11 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
             </div>
           )}
 
-          {view.posters.length > 0 && (
+          {placedPosters.length > 0 && (
             <>
               <h3 style={{ marginTop: 24 }}>Posters on this wall</h3>
               <ul className="list">
-                {view.posters.map((p) => (
+                {placedPosters.map((p) => (
                   <li className="item" key={p.id}>
                     <span
                       className="swatch"

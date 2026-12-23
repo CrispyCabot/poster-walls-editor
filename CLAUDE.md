@@ -154,6 +154,9 @@ Console links and which account owns each console are in the README's "Consoles 
   Print and Edit; screen view `project_owner_view`). Press Edit to open the
   editor (`ProjectEditor` in `app/src/routes/Project.tsx`). Visitors to a
   public project get the same viewer without the owner actions.
+- The viewer's "Posters on this wall" list holds only the posters placed on
+  the wall being shown, not the project's whole poster library, and is left
+  out for a wall with nothing placed.
 - Edit refetches the project view and its version, then works on a local
   `ProjectDraft` (`app/src/editing/`). Nothing reaches the API until the owner
   presses Save changes or Move to new project; Cancel drops the draft.
