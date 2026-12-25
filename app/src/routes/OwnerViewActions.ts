@@ -1,6 +1,7 @@
 import type { LengthMode } from '@pwe/layout-engine';
 import type { PrintChoices } from '@pwe/print';
 import type { ReactNode } from 'react';
+import type { PdfFile } from '../print/PdfFile.js';
 
 /** What an owner can do from the read-only view of their own project. */
 export interface OwnerViewActions {
@@ -8,5 +9,5 @@ export interface OwnerViewActions {
   isStartingEdit: boolean;
   /** Set when the project cannot be edited, saying why. */
   editBlockedReason?: ReactNode;
-  onPrint: (choices: PrintChoices, lengthMode: LengthMode) => Promise<void>;
+  onPrint: (choices: PrintChoices, lengthMode: LengthMode) => Promise<PdfFile>;
 }

@@ -1,5 +1,12 @@
 import type { InchRounding } from '@pwe/layout-engine';
 import { useEffect, useRef, useState } from 'react';
+import { Downloads } from '../download/downloads.js';
+import type { SavedFile } from '../download/SavedFile.js';
+import { saveBlob } from '../download/saveBlob.js';
+import { saveToDownloads } from '../download/saveToDownloads.js';
+import { shareBlob } from '../download/shareBlob.js';
+import { isNativeApp } from '../platform.js';
+import type { PdfFile } from '../print/PdfFile.js';
 import type { PrintDialogProps } from './PrintDialogProps.js';
 import { Toggle } from './Toggle.js';
 
@@ -18,6 +25,7 @@ export function PrintDialog({ onPrint, onClose }: PrintDialogProps) {
   const [rounding, setRounding] = useState<InchRounding>(16);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<SavedFile | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -28,13 +36,11 @@ export function PrintDialog({ onPrint, onClose }: PrintDialogProps) {
     };
   }, []);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function makePdf(deliver: (file: PdfFile) => Promise<void>) {
     setError(null);
     setBusy(true);
     try {
-      await onPrint({ color, dimensions, rounding });
-      dialogRef.current?.close();
+      await deliver(await onPrint({ color, dimensions, rounding }));
     } catch (err) {
       setError(`Could not generate the PDF. ${(err as Error).message}`);
     } finally {
@@ -42,9 +48,37 @@ export function PrintDialog({ onPrint, onClose }: PrintDialogProps) {
     }
   }
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void makePdf(async ({ blob, filename }) => {
+      if (!isNativeApp) {
+        await saveBlob(blob, filename);
+        dialogRef.current?.close();
+        return;
+      }
+      setSaved(await saveToDownloads(blob, filename));
+    });
+  }
+
+  function share() {
+    void makePdf(async ({ blob, filename }) => {
+      await shareBlob(blob, filename);
+      dialogRef.current?.close();
+    });
+  }
+
+  async function openSaved(file: SavedFile) {
+    setError(null);
+    try {
+      await Downloads.open({ uri: file.uri, mimeType: 'application/pdf' });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   return (
     <dialog ref={dialogRef} className="dialog" aria-labelledby="print-title" onClose={onClose}>
-      <form onSubmit={(e) => void handleSubmit(e)}>
+      <form onSubmit={handleSubmit}>
         <h3 id="print-title">Print</h3>
 
         <div className="printoptions">
@@ -100,18 +134,43 @@ export function PrintDialog({ onPrint, onClose }: PrintDialogProps) {
                 : 'Posters are numbered to match the measurements, for a black-and-white printer.'}
         </p>
 
+        {saved !== null && (
+          <p className="notice" role="status">
+            Saved {saved.name}
+            {saved.inDownloads && ' to Downloads'}.
+          </p>
+        )}
+
         {error !== null && (
           <p className="notice notice--alert" role="alert">{error}</p>
         )}
 
         <div className="dialog__actions">
           <span className="stagebar__spacer" />
-          <button type="button" disabled={busy} onClick={() => dialogRef.current?.close()}>
-            Cancel
-          </button>
-          <button type="submit" className="btn--primary" disabled={busy || (!color && !dimensions)}>
-            {busy ? 'Preparing PDF…' : 'Print'}
-          </button>
+          {saved !== null ? (
+            <>
+              <button type="button" onClick={() => dialogRef.current?.close()}>
+                Done
+              </button>
+              <button type="button" className="btn--primary" onClick={() => void openSaved(saved)}>
+                Open PDF
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" disabled={busy} onClick={() => dialogRef.current?.close()}>
+                Cancel
+              </button>
+              {isNativeApp && (
+                <button type="button" disabled={busy || (!color && !dimensions)} onClick={share}>
+                  Share
+                </button>
+              )}
+              <button type="submit" className="btn--primary" disabled={busy || (!color && !dimensions)}>
+                {busy ? 'Preparing PDF…' : isNativeApp ? 'Save to Downloads' : 'Download PDF'}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </dialog>

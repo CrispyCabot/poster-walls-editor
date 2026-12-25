@@ -82,9 +82,20 @@ Console links and which account owns each console are in the README's "Consoles 
 - Sign-in is `@chrisbridewell/auth`'s in-app SRP, with no redirect or callback
   URL. Links to other hosts (legal pages, assistant setup links) open in the
   system browser, which is Capacitor's default.
-- Print: WebViews ignore blob downloads, so in the app `downloadPdf` writes the
-  PDF to the cache directory and opens the share sheet (save to Files or Drive,
-  open in a PDF viewer, print). Dismissing the sheet is not an error.
+- Print: WebViews ignore blob downloads, so in the app the Print window's
+  primary button is Save to Downloads, through the app's own `Downloads` plugin
+  (`DownloadsPlugin.java`, registered in `MainActivity`, JS in
+  `app/src/download/downloads.ts`). On Android 10+ it inserts the file into
+  `MediaStore.Downloads`, which needs no permission; before Android 10 it opens
+  the system Save dialog instead (backing out is not an error). Android renames
+  a taken name ("plan (1).pdf"), so the plugin returns the saved name and the
+  window shows it with an Open PDF button (`Downloads.open`, an `ACTION_VIEW`
+  intent). The Share button writes the PDF to the cache directory and opens the
+  share sheet (`shareBlob`); dismissing the sheet is not an error. On the
+  website the primary button is Download PDF, a plain anchor download, which
+  mobile browsers save to their downloads too.
+- Download my data still goes through `saveBlob`, which opens the share sheet
+  in the app.
 - Analytics: the Android build gets no Firebase values, so Google Analytics is
   off and the usage-stats toggle is hidden in the app.
 - The deploy and CI builds get no Paddle values; `isNativeApp` keeps checkout
@@ -357,8 +368,8 @@ People have a right to a copy of their data; this is the self-service copy.
 - **UI**: `DownloadMyData` (`app/src/components/DownloadMyData.tsx`) on
   `/account` fetches through `app/src/api/fetchAccountExport.ts` and saves with
   `app/src/download/saveBlob.ts` (object URL and anchor). An Android WebView
-  ignores blob downloads, so the Android app needs a native save or share path
-  in `saveBlob`'s place.
+  ignores blob downloads, so in the app `saveBlob` opens the share sheet
+  instead.
 
 ## Account deletion
 
