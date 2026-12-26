@@ -37,6 +37,13 @@ export type Wall = z.infer<typeof WallSchema>;
 /** Construction form: `obstructions` may be omitted. Use for request bodies. */
 export type WallInput = z.input<typeof WallSchema>;
 
+/** A photo of the wall as it was really hung, one per wall. */
+export const WallPhotoSchema = z.object({
+  imageKey: z.string().max(300),
+  uploadedAt: z.string(),
+});
+export type WallPhoto = z.infer<typeof WallPhotoSchema>;
+
 export const PosterSchema = z.object({
   id: IdSchema,
   name: z.string().min(1).max(200),

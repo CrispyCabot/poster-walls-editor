@@ -12,4 +12,6 @@ export interface AnalyticsEvents {
   project_visibility_changed: { visibility: 'private' | 'public' };
   project_edit_started: Record<string, never>;
   project_edit_finished: { outcome: 'saved' | 'cancelled' | 'left' | 'new_project' };
+  wall_photo_added: { replaced: YesNo };
+  wall_photo_removed: Record<string, never>;
 }

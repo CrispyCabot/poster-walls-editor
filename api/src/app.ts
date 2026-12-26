@@ -41,7 +41,9 @@ import { registerFeedbackRoutes } from './routes/feedback.js';
 import { registerImageRoutes } from './routes/images.js';
 import { type BrowseDb, defaultBrowseDb, registerBrowseRoutes } from './routes/browse.js';
 import { type PosterDb, defaultPosterDb, registerPosterRoutes } from './routes/posters.js';
+import { defaultWallPhotoDb, registerWallPhotoRoutes } from './routes/wallPhotos.js';
 import { type WallDb, defaultWallDb, registerWallRoutes } from './routes/walls.js';
+import type { WallPhotoDb } from './wallPhotos/WallPhotoDb.js';
 
 export interface AppDeps {
   /** Injected by tests; production builds the Cognito verifier lazily. */
@@ -49,6 +51,7 @@ export interface AppDeps {
   /** Injected by tests so routes run without AWS. */
   db?: ProjectDb;
   wallDb?: WallDb;
+  wallPhotoDb?: WallPhotoDb;
   posterDb?: PosterDb;
   browseDb?: BrowseDb;
   adminDb?: AdminDb;
@@ -102,6 +105,7 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
     posterDb,
     accountDb: deps.accountDb ?? defaultAccountDb,
     imageStore: deps.imageStore ?? s3ImageStore,
+    wallPhotoDb: deps.wallPhotoDb ?? defaultWallPhotoDb,
   });
 
   registerBrowseRoutes(
@@ -139,6 +143,7 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   registerProjectRoutes(app, requireAuth, projectDb, guard);
   const wallDb = deps.wallDb ?? defaultWallDb;
   registerWallRoutes(app, requireAuth, wallDb, guard);
+  registerWallPhotoRoutes(app, requireAuth, guard);
   registerCopyRoutes(app, requireAuth, { projectDb, wallDb, posterDb }, guard);
   registerImageRoutes(app, requireAuth, guard);
   registerPosterRoutes(app, requireAuth, posterDb, guard);

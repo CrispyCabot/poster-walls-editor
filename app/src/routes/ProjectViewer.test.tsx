@@ -6,6 +6,7 @@ import type { ProjectView } from '../api/queries.js';
 import { ProjectViewer } from './ProjectViewer.js';
 
 vi.mock('../components/WallCanvas.js', () => ({ WallCanvas: () => null }));
+vi.mock('../config.js', () => ({ getConfig: () => ({ imageBaseUrl: 'https://images.test' }) }));
 
 afterEach(cleanup);
 
@@ -27,6 +28,7 @@ const view: ProjectView = {
     w1: [{ posterId: 'a', centerXIn: 30, centerYIn: 50 }],
     w2: [{ posterId: 'b', centerXIn: 30, centerYIn: 50 }],
   },
+  wallPhotos: {},
   isOwner: false,
   canUnpublish: false,
 };
@@ -44,6 +46,19 @@ describe('ProjectViewer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Side Wall' }));
     expect(postersListed()).toEqual(['Bravo']);
+  });
+
+  it('shows visitors the finished photo of the wall being shown', () => {
+    const wallPhotos = { w1: { imageKey: 'uploads/u1/wall-photos/w1.webp', uploadedAt: '2026-12-24T00:00:00.000Z' } };
+    render(<ProjectViewer view={{ ...view, wallPhotos }} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole('img', { name: 'Primary Wall after hanging' })).toHaveAttribute(
+      'src',
+      'https://images.test/i/uploads/u1/wall-photos/w1.webp',
+    );
+    expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Side Wall' }));
+    expect(screen.queryByRole('heading', { name: 'Finished wall' })).toBeNull();
   });
 
   it('leaves out the list for a wall with nothing placed', () => {

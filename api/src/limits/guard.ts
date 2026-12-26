@@ -1,6 +1,7 @@
 import { type Poster, ownedImageId } from '@pwe/shared';
 import type { AuthedUser } from '../auth.js';
 import type { ProjectSummary } from '../db/projects.js';
+import type { WallPhotoRecord } from '../wallPhotos/WallPhotoRecord.js';
 import { ApiError } from '../errors.js';
 import type { Account } from './Account.js';
 import type { GuardDeps } from './GuardDeps.js';
@@ -121,12 +122,22 @@ export function createGuard(deps: GuardDeps) {
     return images.filter((i) => !unused.includes(i));
   }
 
-  async function releaseProjectImages(user: AuthedUser, projectId: string): Promise<void> {
+  /** `wallPhotos` are read before the project's items are deleted, since their records go with it. */
+  async function releaseProjectImages(user: AuthedUser, projectId: string, wallPhotos: WallPhotoRecord[]): Promise<void> {
     const images = await deps.accountDb.listImages(user.sub);
     for (const image of images.filter((i) => i.projectId === projectId)) {
       await deps.imageStore.remove(imageFile(image.imageKey));
       await deps.accountDb.deleteImageRecord(user.sub, image.imageId);
     }
+    for (const photo of wallPhotos) await deps.imageStore.remove(imageFile(photo.imageKey));
+  }
+
+  async function releaseWallPhoto(projectId: string, wallId: string): Promise<boolean> {
+    const photo = await deps.wallPhotoDb.getWallPhoto(projectId, wallId);
+    if (photo === null) return false;
+    await deps.imageStore.remove(imageFile(photo.imageKey));
+    await deps.wallPhotoDb.deleteWallPhoto(projectId, wallId);
+    return true;
   }
 
   return {
@@ -137,6 +148,7 @@ export function createGuard(deps: GuardDeps) {
     releaseImage,
     releaseUnused,
     releaseProjectImages,
+    releaseWallPhoto,
   };
 }
 

@@ -152,11 +152,11 @@ VS Code. The panel, its steps and the sign-in redirect allow-list come from
 installed from an `agent-connect-v<version>` release in `app` and `api`.
 
 Tools: `list_projects`, `get_project`, `create_project`, `update_project`,
-`get_wall_snapshot`, `get_dimensions_printout`, `add_wall`, `update_wall`, `delete_wall`, `add_poster`, `update_poster`,
+`get_wall_snapshot`, `get_finished_photo`, `get_dimensions_printout`, `add_wall`, `update_wall`, `delete_wall`, `add_poster`, `update_poster`,
 `delete_poster`, `place_poster`, `remove_poster_from_wall`,
 `browse_public_projects`, `get_plan_usage`. Each calls the REST API in-process as the signed-in
-user, so ownership checks and validation match the app. Images can only be
-uploaded in the app.
+user, so ownership checks and validation match the app. Images and finished
+wall photos can only be uploaded in the app.
 
 Sign-in is OAuth through the shared Cognito pool, via a thin facade in
 `api/src/mcp/oauth.ts` (Cognito has no dynamic client registration). The
@@ -185,6 +185,9 @@ per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
   "Unsaved uploads").
 - Images uploaded before limits existed (`i/<uuid>.<ext>`) are left as they
   are and don't count toward the image limit.
+- Each wall keeps one photo of the finished wall (`i/uploads/<sub>/wall-photos/`),
+  uploaded and re-encoded the same way. It counts toward uploads per hour but
+  not toward the image limit; see CLAUDE.md, "Finished wall photos".
 - A wall takes at most 50 obstructions and 500 placements.
 - Projects open read-only. Edit keeps changes in the browser with undo
   (Ctrl+Z or the Undo button) until Save changes, Cancel, or Move to new
@@ -291,7 +294,7 @@ The Account page's "Download my data" button saves a JSON file
 (`poster-walls-export-YYYY-MM-DD.json`) from `GET /account/export`: the
 account (email, Cognito sub, plan, limits, usage, subscription status), every
 uploaded image's URL, and every project the user owns with its walls,
-obstructions, placements and posters. Images are links to `/i/...`, not file
+obstructions, placements, finished wall photos and posters. Images are links to `/i/...`, not file
 contents. Connector tokens get 403. Accounts over `exportMaxProjects` projects
 (100 in production, 25 in dev) or exports over `exportMaxBytes` (4 MB, under
 Lambda's 6 MB response limit) get 413 `export_too_large` and are handled by

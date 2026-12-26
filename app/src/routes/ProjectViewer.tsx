@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useScreenView } from '../analytics.js';
 import type { ProjectView } from '../api/queries.js';
+import { FinishedWallPhoto } from '../components/FinishedWallPhoto.js';
 import { PrintDialog } from '../components/PrintDialog.js';
 import { ReportProjectLink } from '../components/ReportProjectLink.js';
 import { UnpublishProject } from '../components/UnpublishProject.js';
@@ -139,6 +140,17 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
                 onMove={() => undefined}
               />
             </div>
+          )}
+
+          {active !== undefined && (
+            <FinishedWallPhoto
+              key={active.id}
+              projectId={view.project.id}
+              wall={active}
+              photo={view.wallPhotos[active.id]}
+              canChange={owner !== undefined && owner.editBlockedReason === undefined}
+              isPublic={view.project.visibility === 'public'}
+            />
           )}
 
           {placedPosters.length > 0 && (

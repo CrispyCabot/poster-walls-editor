@@ -7,6 +7,7 @@ import type {
   Project,
   ProjectPreview,
   Wall,
+  WallPhoto,
 } from '@pwe/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logEvent } from '../analytics.js';
@@ -206,6 +207,23 @@ export function useDeletePoster(projectId: string) {
   });
 }
 
+interface SignedUpload {
+  uploadId: string;
+  upload: { url: string; fields: Record<string, string> };
+  maxBytes: number;
+}
+
+async function sendUpload(upload: SignedUpload['upload'], maxBytes: number, file: File): Promise<void> {
+  if (file.size > maxBytes) {
+    throw new Error(`Images can be up to ${megabytes(maxBytes)}.`);
+  }
+  const form = new FormData();
+  for (const [name, value] of Object.entries(upload.fields)) form.append(name, value);
+  form.append('file', file);
+  const res = await fetch(upload.url, { method: 'POST', body: form });
+  if (!res.ok) throw new Error(`The upload was refused (${res.status}).`);
+}
+
 /**
  * Posts the original straight to S3 under a size-capped policy, then asks the
  * API to re-encode it. Resolves to the stored image key. `keep` lists the
@@ -215,24 +233,12 @@ export function useUploadImage(projectId: string) {
   const token = useToken();
   const qc = useQueryClient();
   return async (file: File, keep: string[]): Promise<string> => {
-    const { uploadId, upload, maxBytes } = await apiFetch<{
-      uploadId: string;
-      upload: { url: string; fields: Record<string, string> };
-      maxBytes: number;
-    }>(`/projects/${projectId}/images/upload-url`, required(token), {
+    const { uploadId, upload, maxBytes } = await apiFetch<SignedUpload>(`/projects/${projectId}/images/upload-url`, required(token), {
       method: 'POST',
       body: JSON.stringify({ contentType: file.type, keep }),
     });
 
-    if (file.size > maxBytes) {
-      throw new Error(`Images can be up to ${megabytes(maxBytes)}.`);
-    }
-
-    const form = new FormData();
-    for (const [name, value] of Object.entries(upload.fields)) form.append(name, value);
-    form.append('file', file);
-    const res = await fetch(upload.url, { method: 'POST', body: form });
-    if (!res.ok) throw new Error(`The upload was refused (${res.status}).`);
+    await sendUpload(upload, maxBytes, file);
 
     const { imageKey } = await apiFetch<{ imageKey: string }>(
       `/projects/${projectId}/images`,
@@ -243,6 +249,37 @@ export function useUploadImage(projectId: string) {
     void qc.invalidateQueries({ queryKey: queryKeys.projectAccess(projectId) });
     return imageKey;
   };
+}
+
+/** Uploads a photo of the finished wall, replacing any earlier one. Saved at once, outside edit mode. */
+export function useSetWallPhoto(projectId: string) {
+  const token = useToken();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ wallId, file }: { wallId: string; file: File }) => {
+      const { uploadId, upload, maxBytes } = await apiFetch<SignedUpload>(
+        `/projects/${projectId}/walls/${wallId}/photo/upload-url`,
+        required(token),
+        { method: 'POST', body: JSON.stringify({ contentType: file.type }) },
+      );
+      await sendUpload(upload, maxBytes, file);
+      return apiFetch<{ photo: WallPhoto }>(`/projects/${projectId}/walls/${wallId}/photo`, required(token), {
+        method: 'PUT',
+        body: JSON.stringify({ uploadId }),
+      });
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.projectView(projectId) }),
+  });
+}
+
+export function useRemoveWallPhoto(projectId: string) {
+  const token = useToken();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (wallId: string) =>
+      apiFetch<void>(`/projects/${projectId}/walls/${wallId}/photo`, required(token), { method: 'DELETE' }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.projectView(projectId) }),
+  });
 }
 
 export function useAccount() {
@@ -398,6 +435,7 @@ export interface ProjectView {
   walls: Wall[];
   posters: Poster[];
   placementsByWall: Record<string, Placement[]>;
+  wallPhotos: Record<string, WallPhoto>;
   isOwner: boolean;
   /** True for a member of the `admin` group viewing a project they don't own. */
   canUnpublish: boolean;

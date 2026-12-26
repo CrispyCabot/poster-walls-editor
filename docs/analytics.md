@@ -71,6 +71,8 @@ the site, and open GA → **Admin → DebugView**. Click around and each
 | `project_visibility_changed` | A saved edit makes a project public or private | `visibility`: `public` / `private`             |
 | `project_edit_started`       | The owner presses Edit on their project        | none                                           |
 | `project_edit_finished`      | The owner leaves edit mode                     | `outcome`: `saved` / `cancelled` / `left` (navigated away and discarded) / `new_project` |
+| `wall_photo_added`           | A photo of the finished wall is saved          | `replaced`: `yes` / `no`                       |
+| `wall_photo_removed`         | A finished wall photo is removed               | none                                           |
 
 `wall_added`, `poster_added`, `poster_image_set`, `poster_placed` and
 `obstruction_added` fire when the change is made in edit mode, so they also

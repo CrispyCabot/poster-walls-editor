@@ -216,6 +216,51 @@ Console links and which account owns each console are in the README's "Consoles 
   Its changes show in the read-only view and are picked up when Edit is
   pressed; Save overwrites the walls, posters and placements it touched.
 
+## Finished wall photos
+
+Once a wall is hung, the owner can keep one photo of the real wall under its
+plan. It lives outside the edit-mode draft: it is saved the moment it is
+uploaded or removed.
+
+- **Storage**: item `PROJECT#<id>` / `WALL_PHOTO#<wallId>` (`api/src/db/wallPhotos.ts`,
+  `WallPhotoRecord`: `wallId`, `imageKey`, `bytes`, `uploadedAt`), separate from
+  the `WALL#` item because `updateWall` replaces the whole wall item. The file
+  is `i/uploads/<sub>/wall-photos/<uploadId>.webp` (`wallPhotoImageKey`), which
+  `ownedImageId` does not accept, so no poster can point at it.
+- **Routes** (`api/src/routes/wallPhotos.ts`):
+  `POST /projects/:id/walls/:wallId/photo/upload-url` (`{ contentType }`) signs
+  an upload to `incoming/` like poster images, and
+  `PUT /projects/:id/walls/:wallId/photo` (`{ uploadId }`) re-encodes it with
+  the same `storeUpload` (2,400 px WebP, EXIF rotation), stores the record and
+  deletes the previous photo's file. Both need an editable project and wall
+  (404 for a wall not in the project, 403 `read_only` for a read-only one).
+  `DELETE /projects/:id/walls/:wallId/photo` works on read-only projects too,
+  like every delete, and 404s when there is no photo.
+- **Limits**: a photo counts toward `uploadsPerHour` and is capped at the plan's
+  `uploadBytes`, but not toward `images`. One per wall, so at most
+  `projects` x `wallsPerProject` per account.
+- **Cleanup**: `DELETE` of a wall calls `guard.releaseWallPhoto`. `DELETE` of a
+  project lists the photos before the partition is deleted and passes them to
+  `releaseProjectImages`. The account purge already removes the item with the
+  partition and the file with the `i/uploads/<sub>/` prefix. Move to new
+  project does not copy the photo, because it shows the original wall.
+- **Reading**: `GET /projects/:id/view` returns `wallPhotos` (wall id to
+  `{ imageKey, uploadedAt }`), so visitors to a public project see them too.
+  The export puts `finishedPhoto` (`url`, `bytes`, `uploadedAt`) on each wall
+  (`exportVersion` 2).
+- **UI**: `FinishedWallPhoto` sits under the wall in `ProjectViewer`, for the
+  wall being shown. Visitors see it only when there is a photo. The owner, when
+  `editBlockedReason` is unset, gets `WallPhotoControls`: Add a photo / Replace
+  photo (a file input, or `GalleryImageButton` in the Android app) and Remove
+  photo with an inline confirm, through `useSetWallPhoto` and
+  `useRemoveWallPhoto`. Events: `wall_photo_added`, `wall_photo_removed`.
+- **Offline**: `saveProjectView` saves wall photo files with the poster images.
+  Copies saved by app versions before this feature have no `wallPhotos`;
+  `loadSavedProjectView` fills in an empty one.
+- **Connector**: `get_project` gives each wall `finishedPhoto` (`{ uploadedAt }`
+  or null), and `get_finished_photo` returns the photo as a JPEG at most
+  1,600 px on its long side. Photos are added only in the app.
+
 ## Reports and admin unpublish
 
 Public projects can republish uploaded artwork, so the app has a takedown path.
@@ -344,13 +389,13 @@ People have a right to a copy of their data; this is the self-service copy.
   (`api/src/account/lookupEmail.ts`), so the API needs no IAM access to the
   pool. A token without the `aws.cognito.signin.user.admin` scope (sessions
   carried over from the old hosted UI) gets 401 `sign_in_again`.
-- **Document** (`AccountExport`, `exportVersion` 1, compact JSON):
+- **Document** (`AccountExport`, `exportVersion` 2, compact JSON):
   `exportVersion`, `generatedAt`, `account` (`sub`, `email`, `plan`, `limits`,
   `usage` with `projects` and `uploadedImages`, `billing` as `BillingSummary`
   or null), `uploadedImages` (id, URL, project id, bytes, `uploadedAt`) and
   `projects` (id, name, visibility, created and updated times, `walls` with
-  their obstructions and `placements`, and `posters` with `imageUrl` in place
-  of `imageKey`). Paddle subscription and customer ids are left out: the
+  their obstructions, `placements` and `finishedPhoto` when there is one, and
+  `posters` with `imageUrl` in place of `imageKey`). Paddle subscription and customer ids are left out: the
   customer portal and Paddle's receipts already show them. Internal fields
   (`ownerId`, `version`, `UPLOAD#` rate-limit entries) are left out too.
   Bump `EXPORT_VERSION` when the shape changes.
@@ -405,7 +450,7 @@ Dev has its own pool, which the shared Lambda does not know; see "Dev" below.
 ### What the purge removes
 
 1. Each project listed under `USER#<sub>` whose `META.ownerId` is the user:
-   every item in `PROJECT#<id>` (walls, posters, layouts), with `META` deleted
+   every item in `PROJECT#<id>` (walls, posters, layouts, wall photos), with `META` deleted
    last so a failed run can be resumed. Public projects go the same way, which
    also removes them from the `GSI1` browse index.
 2. Images: every version and delete marker under `i/uploads/<sub>/` and

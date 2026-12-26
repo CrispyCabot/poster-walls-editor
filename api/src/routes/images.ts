@@ -2,19 +2,10 @@ import { uploadedImageKey } from '@pwe/shared';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AuthedEnv } from '../auth.js';
-import { ApiError } from '../errors.js';
-import { UnreadableImageError } from '../images/reencode.js';
+import { FinishUploadSchema, incomingKey, parseUploadType, signUpload, storeUpload } from '../images/uploads.js';
 import { type Guard, imageFile, limitReached } from '../limits/guard.js';
 
-const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
-
-const UploadUrlSchema = z.object({ contentType: z.enum(UPLOAD_TYPES) });
 const KeptImagesSchema = z.object({ keep: z.array(z.string().max(200)) });
-const FinishUploadSchema = z.object({ uploadId: z.uuid() });
-
-const HOUR_MS = 60 * 60 * 1000;
-
-const incomingKey = (sub: string, uploadId: string) => `incoming/${sub}/${uploadId}`;
 
 /**
  * Two steps: the browser posts the original straight to S3 under `incoming/`
@@ -32,11 +23,7 @@ export function registerImageRoutes(
     const user = c.get('user');
     const projectId = c.req.param('id');
     const body: unknown = await c.req.json();
-    const parsed = UploadUrlSchema.safeParse(body);
-    if (!parsed.success) {
-      throw new ApiError(400, 'unsupported_type', 'Upload a PNG, JPEG, WebP, or GIF.');
-    }
-
+    const contentType = parseUploadType(body);
     const { keep } = KeptImagesSchema.parse(body);
 
     const state = await guard.editableState(user, projectId);
@@ -46,20 +33,7 @@ export function registerImageRoutes(
       throw limitReached(state.account, limits.images, 'uploaded images', 'Delete a poster with an image to upload another.');
     }
 
-    const now = new Date();
-    const recent = await accountDb.countUploadsSince(user.sub, new Date(now.getTime() - HOUR_MS));
-    if (recent >= limits.uploadsPerHour) {
-      throw new ApiError(429, 'rate_limited', `That is ${limits.uploadsPerHour} uploads in the last hour. Try again later.`);
-    }
-
-    const uploadId = crypto.randomUUID();
-    await accountDb.recordUpload(user.sub, uploadId, now);
-    const upload = await imageStore.presignUpload(
-      incomingKey(user.sub, uploadId),
-      parsed.data.contentType,
-      limits.uploadBytes,
-    );
-    return c.json({ uploadId, upload, maxBytes: limits.uploadBytes });
+    return c.json(await signUpload(accountDb, imageStore, user, limits, contentType));
   });
 
   app.post('/projects/:id/images/release', requireAuth, async (c) => {
@@ -85,28 +59,13 @@ export function registerImageRoutes(
       throw limitReached(state.account, limits.images, 'uploaded images', 'Delete a poster with an image to upload another.');
     }
 
-    const original = await imageStore.read(source);
-    if (original === null) {
-      throw new ApiError(400, 'upload_missing', 'The upload did not arrive. Try again.');
-    }
-
-    let webp: Uint8Array;
-    try {
-      webp = await imageStore.reencode(original);
-    } catch (err) {
-      await imageStore.remove(source);
-      if (err instanceof UnreadableImageError) throw new ApiError(400, 'unreadable_image', err.message);
-      throw err;
-    }
-
     const imageKey = uploadedImageKey(user.sub, uploadId);
-    await imageStore.write(imageFile(imageKey), webp, 'image/webp');
-    await imageStore.remove(source);
+    const bytes = await storeUpload(imageStore, source, imageFile(imageKey));
     await accountDb.putImage(user.sub, {
       imageId: uploadId,
       imageKey,
       projectId,
-      bytes: webp.byteLength,
+      bytes,
       createdAt: new Date().toISOString(),
     });
     return c.json({ imageKey }, 201);

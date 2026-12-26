@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Placement, Poster, Wall } from '@pwe/shared';
+import type { Placement, Poster, Wall, WallPhoto } from '@pwe/shared';
 import { createApp } from '../app.js';
 import type { AuthedUser } from '../auth.js';
 import type { ProjectView } from '../db/previews.js';
@@ -7,7 +7,7 @@ import type { BrowseDb } from '../routes/browse.js';
 import type { PosterDb } from '../routes/posters.js';
 import type { ProjectDb } from '../routes/projects.js';
 import type { WallDb } from '../routes/walls.js';
-import { fakeAccountDb, fakeImageStore } from '../testing/fakes.js';
+import { fakeAccountDb, fakeImageStore, fakeWallPhotoDb } from '../testing/fakes.js';
 
 const PID = 'proj-1';
 const TOKEN = 'user-token';
@@ -27,7 +27,9 @@ function poster(overrides: Partial<Poster> = {}): Poster {
   return { id: 'post-1', name: 'Mountains', widthIn: 18, heightIn: 24, frameWidthIn: 1, frameColor: '#000000', shape: 'rect', ...overrides };
 }
 
-function buildApp(seed: { walls?: Wall[]; posters?: Poster[]; placements?: Record<string, Placement[]> } = {}) {
+function buildApp(
+  seed: { walls?: Wall[]; posters?: Poster[]; placements?: Record<string, Placement[]>; wallPhotos?: Record<string, WallPhoto> } = {},
+) {
   const walls = seed.walls ?? [wall()];
   const posters = seed.posters ?? [poster()];
   const placements: Record<string, Placement[]> = seed.placements ?? {};
@@ -68,7 +70,14 @@ function buildApp(seed: { walls?: Wall[]; posters?: Poster[]; placements?: Recor
   const browseDb = {
     viewProject: async (pid: string, viewer: string | null): Promise<ProjectView | null> =>
       pid === PID && viewer === user.sub
-        ? { project: { id: PID, name: project.name, visibility: project.visibility, updatedAt: now }, walls, posters, placementsByWall: placements, isOwner: true }
+        ? {
+            project: { id: PID, name: project.name, visibility: project.visibility, updatedAt: now },
+            walls,
+            posters,
+            placementsByWall: placements,
+            wallPhotos: seed.wallPhotos ?? {},
+            isOwner: true,
+          }
         : null,
     browsePublic: async () => ({ projects: [], total: 0, truncated: false }),
     previewsFor: async () => [],
@@ -83,6 +92,7 @@ function buildApp(seed: { walls?: Wall[]; posters?: Poster[]; placements?: Recor
     browseDb,
     accountDb: fakeAccountDb().db,
     imageStore: fakeImageStore().store,
+    wallPhotoDb: fakeWallPhotoDb().db,
   });
   return { app, db, wallDb, posterDb, placements };
 }
@@ -154,6 +164,7 @@ describe('/mcp protocol', () => {
         'delete_poster',
         'delete_wall',
         'get_dimensions_printout',
+        'get_finished_photo',
         'get_plan_usage',
         'get_project',
         'get_wall_snapshot',
@@ -356,5 +367,40 @@ describe('get_wall_snapshot', () => {
     const result = await callTool(buildApp().app, 'get_wall_snapshot', { projectId: PID, wallId: 'nope' });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('Wall not found');
+  });
+});
+
+describe('finished wall photos', () => {
+  const BLUE_WEBP = 'UklGRhwAAABXRUJQVlA4TBAAAAAvB8ABAAdQwOh//wMR0f8A';
+  const photo = { imageKey: 'uploads/user-1/wall-photos/photo.webp', uploadedAt: now };
+
+  beforeEach(() => {
+    vi.stubEnv('IMAGE_BASE_URL', 'https://cdn.example.test');
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      url === `https://cdn.example.test/i/${photo.imageKey}` ? new Response(Buffer.from(BLUE_WEBP, 'base64')) : new Response(null, { status: 404 })));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('get_project says which walls have one', async () => {
+    const { app } = buildApp({ walls: [wall(), wall({ id: 'wall-2', name: 'Stairs' })], wallPhotos: { 'wall-1': photo } });
+    const result = (await callTool(app, 'get_project', { projectId: PID })).json();
+    expect(result.walls.map((w: { finishedPhoto: unknown }) => w.finishedPhoto)).toEqual([{ uploadedAt: now }, null]);
+  });
+
+  it('get_finished_photo returns the photo as a JPEG', async () => {
+    const { app } = buildApp({ wallPhotos: { 'wall-1': photo } });
+    const { isError, content } = await callTool(app, 'get_finished_photo', { projectId: PID, wallId: 'wall-1' });
+    expect(isError).toBe(false);
+    expect(JSON.parse(content[0]!.text!)).toEqual({ wallId: 'wall-1', wall: 'Hallway', uploadedAt: now });
+    expect(content[1]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
+    expect(Buffer.from(content[1]!.data!, 'base64').subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+  });
+
+  it('get_finished_photo explains a wall without one', async () => {
+    const result = await callTool(buildApp().app, 'get_finished_photo', { projectId: PID, wallId: 'wall-1' });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('Hallway has no finished photo yet');
   });
 });

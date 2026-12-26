@@ -36,7 +36,10 @@ export function offlineImageUrl(imageKey: string): string | undefined {
 export function saveProjectView(view: ProjectView, ownerSub: string): Promise<void> {
   return serially(async () => {
     await claimFor(ownerSub);
-    const imageKeys = view.posters.flatMap((p) => (p.imageKey === undefined ? [] : [p.imageKey]));
+    const imageKeys = [
+      ...view.posters.flatMap((p) => (p.imageKey === undefined ? [] : [p.imageKey])),
+      ...Object.values(view.wallPhotos).map((photo) => photo.imageKey),
+    ];
     const saved: SavedProjectView = { savedAt: new Date().toISOString(), view };
     await writeJson(projectPath(view.project.id), saved);
     for (const key of new Set(imageKeys)) {
@@ -60,7 +63,9 @@ export function saveProjectList(projects: ProjectPreview[], ownerSub: string): P
 
 export async function loadSavedProjectView(projectId: string): Promise<SavedProjectView | null> {
   if (index.projects[projectId] === undefined) return null;
-  return readJson<SavedProjectView>(projectPath(projectId));
+  const saved = await readJson<SavedProjectView>(projectPath(projectId));
+  // Copies saved before finished wall photos existed have no wallPhotos.
+  return { ...saved, view: { ...saved.view, wallPhotos: saved.view.wallPhotos ?? {} } };
 }
 
 /** The saved project list, narrowed to the projects that have a saved copy to open. */

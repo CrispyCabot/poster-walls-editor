@@ -10,7 +10,7 @@ import type { ExportedProject } from '../export/ExportedProject.js';
 import type { Guard } from '../limits/guard.js';
 import { isConnectorToken } from './account.js';
 
-export const EXPORT_VERSION = 1;
+export const EXPORT_VERSION = 2;
 
 const TOO_LARGE =
   'Your account holds more than can be downloaded here. Email support and we will send you a copy of your data.';
@@ -27,7 +27,16 @@ function exportProject(contents: ProjectContents, imageUrl: (key: string) => str
     visibility: project.visibility,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
-    walls: contents.walls.map((wall) => ({ ...wall, placements: contents.placementsByWall.get(wall.id)! })),
+    walls: contents.walls.map((wall) => {
+      const photo = contents.wallPhotos.get(wall.id);
+      return {
+        ...wall,
+        placements: contents.placementsByWall.get(wall.id)!,
+        ...(photo === undefined
+          ? {}
+          : { finishedPhoto: { url: imageUrl(photo.imageKey), bytes: photo.bytes, uploadedAt: photo.uploadedAt } }),
+      };
+    }),
     posters: contents.posters.map((poster) => exportPoster(poster, imageUrl)),
   };
 }

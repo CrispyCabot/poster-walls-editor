@@ -14,6 +14,7 @@
  *   PROJECT#<projectId>   WALL#<wallId>
  *   PROJECT#<projectId>   POSTER#<posterId>
  *   PROJECT#<projectId>   LAYOUT#<wallId>#<layoutId>
+ *   PROJECT#<projectId>   WALL_PHOTO#<wallId>          (photo of the finished wall)
  *   SHARE#<token>         META
  *   FEEDBACK#<addressHash> <isoTime>#<id>             (feedback log, expires)
  *   FEEDBACK#ALL          <isoTime>#<id>              (feedback log, expires)
@@ -27,6 +28,7 @@ export const WALL_SK_PREFIX = 'WALL#';
 export const POSTER_SK_PREFIX = 'POSTER#';
 export const IMAGE_SK_PREFIX = 'IMAGE#';
 export const UPLOAD_SK_PREFIX = 'UPLOAD#';
+export const WALL_PHOTO_SK_PREFIX = 'WALL_PHOTO#';
 
 export function userPk(sub: string): string {
   return `USER#${sub}`;
@@ -47,6 +49,10 @@ export function wallSk(wallId: string): string {
 
 export function posterSk(posterId: string): string {
   return `${POSTER_SK_PREFIX}${posterId}`;
+}
+
+export function wallPhotoSk(wallId: string): string {
+  return `${WALL_PHOTO_SK_PREFIX}${wallId}`;
 }
 
 export function imageSk(imageId: string): string {

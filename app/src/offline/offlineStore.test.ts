@@ -39,6 +39,7 @@ function viewOf(id: string, imageKeys: string[]): ProjectView {
     walls: [],
     posters: imageKeys.map((imageKey, i) => ({ id: `${id}-${i}`, imageKey }) as ProjectView['posters'][number]),
     placementsByWall: {},
+    wallPhotos: {},
     isOwner: true,
     canUnpublish: false,
   };
@@ -88,6 +89,21 @@ describe('offline copies', () => {
 
     expect(await store.loadSavedProjectView('p1')).toBeNull();
     expect(store.offlineImageUrl('a.webp')).toBeUndefined();
+  });
+
+  it('keeps finished wall photos for offline viewing', async () => {
+    const view = { ...viewOf('p1', []), wallPhotos: { w1: { imageKey: 'uploads/u1/wall-photos/w.webp', uploadedAt: '' } } };
+    await store.saveProjectView(view, 'u1');
+
+    expect(store.offlineImageUrl('uploads/u1/wall-photos/w.webp')).toBeDefined();
+  });
+
+  it('opens a copy saved before finished wall photos existed', async () => {
+    const { wallPhotos: _none, ...older } = viewOf('p1', []);
+    await store.saveProjectView(viewOf('p1', []), 'u1');
+    files.set('offline/projects/p1.json', JSON.stringify({ savedAt: '', view: older }));
+
+    expect((await store.loadSavedProjectView('p1'))?.view.wallPhotos).toEqual({});
   });
 
   it('reads back what an earlier launch saved', async () => {

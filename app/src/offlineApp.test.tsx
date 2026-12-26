@@ -15,6 +15,7 @@ const view: ProjectView = {
   walls: [],
   posters: [],
   placementsByWall: {},
+  wallPhotos: {},
   isOwner: true,
   canUnpublish: false,
 };

@@ -12,6 +12,7 @@ import type { ProjectDb } from './projects.js';
 const SUB = 'user-1';
 const OTHER = 'user-2';
 const IMAGE_KEY = `uploads/${SUB}/11111111-1111-4111-8111-111111111111.webp`;
+const PHOTO_KEY = `uploads/${SUB}/wall-photos/22222222-2222-4222-8222-222222222222.webp`;
 const NOW = new Date('2026-12-17T15:04:05.000Z');
 
 const wall: Wall = {
@@ -41,6 +42,9 @@ function contents(id: string, ownerId: string, updatedAt: string): ProjectConten
     walls: [wall],
     posters,
     placementsByWall: new Map([[wall.id, placements]]),
+    wallPhotos: new Map(
+      id === 'mine' ? [[wall.id, { wallId: wall.id, imageKey: PHOTO_KEY, bytes: 4321, uploadedAt: '2026-12-12T00:00:00.000Z' }]] : [],
+    ),
   };
 }
 
@@ -145,6 +149,16 @@ describe('GET /account/export', () => {
         uploadedAt: image.createdAt,
       },
     ]);
+  });
+
+  it('includes the finished wall photo as a link', async () => {
+    const body = (await (await build().download()).json()) as AccountExport;
+    const mine = body.projects.find((p) => p.id === 'mine')!;
+    expect(mine.walls[0]!.finishedPhoto).toEqual({
+      url: `https://cdn.example.test/i/${PHOTO_KEY}`,
+      bytes: 4321,
+      uploadedAt: '2026-12-12T00:00:00.000Z',
+    });
   });
 
   it('is sent as a dated JSON attachment', async () => {

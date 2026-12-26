@@ -1,8 +1,9 @@
-import { META, POSTER_SK_PREFIX, WALL_SK_PREFIX, type Placement, layoutSk, projectPk } from '@pwe/shared';
+import { META, POSTER_SK_PREFIX, WALL_PHOTO_SK_PREFIX, WALL_SK_PREFIX, type Placement, layoutSk, projectPk } from '@pwe/shared';
 import { DEFAULT_LAYOUT, toPoster } from './posters.js';
 import type { ProjectContents } from './ProjectContents.js';
 import { toProjectRecord, toWall } from './projects.js';
 import { queryPartition } from './queryPartition.js';
+import { toWallPhotoRecord } from './wallPhotos.js';
 
 /** One paginated read of the whole project partition; null when the project is absent or someone else's. */
 export async function loadProjectContents(projectId: string, ownerId: string): Promise<ProjectContents | null> {
@@ -21,6 +22,14 @@ export async function loadProjectContents(projectId: string, ownerId: string): P
         wall.id,
         (itemsBySk.get(layoutSk(wall.id, DEFAULT_LAYOUT))?.placements ?? []) as Placement[],
       ]),
+    ),
+    wallPhotos: new Map(
+      items
+        .filter((item) => String(item.SK).startsWith(WALL_PHOTO_SK_PREFIX))
+        .map((item) => {
+          const photo = toWallPhotoRecord(item);
+          return [photo.wallId, photo];
+        }),
     ),
   };
 }

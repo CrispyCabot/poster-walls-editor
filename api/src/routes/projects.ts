@@ -91,9 +91,10 @@ export function registerProjectRoutes(
 
   app.delete('/projects/:id', requireAuth, async (c) => {
     const { sub } = c.get('user');
+    const wallPhotos = await guard.deps.wallPhotoDb.listWallPhotos(c.req.param('id'));
     const deleted = await db.deleteProject(c.req.param('id'), sub);
     if (!deleted) throw new ApiError(404, 'not_found', 'Not found');
-    await guard.releaseProjectImages(c.get('user'), c.req.param('id'));
+    await guard.releaseProjectImages(c.get('user'), c.req.param('id'), wallPhotos);
     return c.body(null, 204);
   });
 }

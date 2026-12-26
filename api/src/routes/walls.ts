@@ -51,6 +51,7 @@ export function registerWallRoutes(
     const { sub } = c.get('user');
     const removed = await db.removeWall(c.req.param('id'), sub, c.req.param('wallId'));
     if (!removed) throw new ApiError(404, 'not_found', 'Not found');
+    await guard.releaseWallPhoto(c.req.param('id'), c.req.param('wallId'));
     return c.body(null, 204);
   });
 }

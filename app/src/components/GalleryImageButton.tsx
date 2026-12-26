@@ -3,7 +3,7 @@ import { chooseGalleryImage } from '../gallery/chooseGalleryImage.js';
 import type { GalleryImageButtonProps } from './GalleryImageButtonProps.js';
 
 /** The app's stand-in for a file input: opens the phone's photo picker. */
-export function GalleryImageButton({ id, label, onFileChange }: GalleryImageButtonProps) {
+export function GalleryImageButton({ id, label, onFileChange, disabled = false }: GalleryImageButtonProps) {
   const [error, setError] = useState<string | null>(null);
 
   async function choose() {
@@ -18,7 +18,7 @@ export function GalleryImageButton({ id, label, onFileChange }: GalleryImageButt
 
   return (
     <>
-      <button id={id} type="button" className="filebtn" onClick={() => void choose()}>
+      <button id={id} type="button" className="filebtn" disabled={disabled} onClick={() => void choose()}>
         {label}
       </button>
       {error !== null && (

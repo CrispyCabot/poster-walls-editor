@@ -2,6 +2,8 @@ import type { ImageRecord } from '../images/ImageRecord.js';
 import type { ImageStore } from '../images/ImageStore.js';
 import type { AccountDb } from '../limits/AccountDb.js';
 import { PLAN_LIMITS, type Plan } from '../limits/plans.js';
+import type { WallPhotoDb } from '../wallPhotos/WallPhotoDb.js';
+import type { WallPhotoRecord } from '../wallPhotos/WallPhotoRecord.js';
 
 export function fakeAccountDb(plan: Plan = 'pro', images: ImageRecord[] = []) {
   const uploads: Date[] = [];
@@ -42,4 +44,19 @@ export function fakeImageStore(objects = new Map<string, Uint8Array>()) {
     reencode: async (original) => original.slice(0, 4),
   };
   return { store, objects, removed };
+}
+
+export function fakeWallPhotoDb(photos = new Map<string, WallPhotoRecord>()) {
+  const key = (projectId: string, wallId: string) => `${projectId}/${wallId}`;
+  const db: WallPhotoDb = {
+    getWallPhoto: async (projectId, wallId) => photos.get(key(projectId, wallId)) ?? null,
+    putWallPhoto: async (projectId, photo) => {
+      photos.set(key(projectId, photo.wallId), photo);
+    },
+    deleteWallPhoto: async (projectId, wallId) => {
+      photos.delete(key(projectId, wallId));
+    },
+    listWallPhotos: async (projectId) => [...photos].filter(([k]) => k.startsWith(`${projectId}/`)).map(([, p]) => p),
+  };
+  return { db, photos, key };
 }

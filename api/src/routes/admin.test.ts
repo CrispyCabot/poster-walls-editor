@@ -46,7 +46,7 @@ function build() {
       if (p === undefined) return null;
       const isOwner = viewer === p.ownerId;
       if (!isOwner && p.visibility !== 'public') return null;
-      return { project: { id: p.id, name: p.name, visibility: p.visibility, updatedAt: p.updatedAt }, walls: [], posters: [], placementsByWall: {}, isOwner };
+      return { project: { id: p.id, name: p.name, visibility: p.visibility, updatedAt: p.updatedAt }, walls: [], posters: [], placementsByWall: {}, wallPhotos: {}, isOwner };
     },
     browsePublic: async () => {
       const listed = [...projects.values()].filter((p) => p.visibility === 'public').map(preview);

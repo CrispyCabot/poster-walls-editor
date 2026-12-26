@@ -47,6 +47,7 @@ export function llmsTxt(siteUrl: string, apiUrl: string): string {
     `- Pro: $${PRO_MONTHLY_USD} a month or $${PRO_YEARLY_USD} a year (USD, plus tax where it applies) for 100 projects, 25 walls per project, 500 posters per project and 1,000 uploaded images. Paddle.com is the Merchant of Record.`,
     '- Works in a web browser; an Android app is in closed testing on Google Play.',
     '- Measurements are in inches. The printable dimensions sheet gives each frame\'s height from the floor and the gap to its neighbours.',
+    '- Each wall can keep a photo of the finished wall once everything is hung, beside its plan.',
     '- Projects are private unless the owner makes one public.',
     '',
     '## Pages',

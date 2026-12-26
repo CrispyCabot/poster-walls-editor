@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { type PrintChoices, buildDimensionsPdf, printoutFileName, wallDimensionRows } from '@pwe/print';
 import type { Obstruction, Placement, Poster, Project, Wall } from '@pwe/shared';
+import sharp from 'sharp';
 import { z } from 'zod';
 import type { ProjectView } from '../db/previews.js';
 import type { ProjectSummary } from '../db/projects.js';
@@ -59,6 +60,7 @@ function summarizeView(view: ProjectView) {
     isOwner: view.isOwner,
     walls: view.walls.map((wall) => ({
       ...wall,
+      finishedPhoto: view.wallPhotos[wall.id] === undefined ? null : { uploadedAt: view.wallPhotos[wall.id]!.uploadedAt },
       placements: (view.placementsByWall[wall.id] ?? []).map((placement) => {
         const poster = postersById.get(placement.posterId);
         return {
@@ -169,6 +171,30 @@ async function snapshot(api: ApiCaller, fetchImage: ImageFetcher, projectId: str
   return { content };
 }
 
+const FINISHED_PHOTO_LONGEST_SIDE_PX = 1600;
+
+async function finishedPhoto(api: ApiCaller, fetchImage: ImageFetcher, projectId: string, wallId: string): Promise<CallToolResult> {
+  const view = await getView(api, projectId);
+  const wall = view.walls.find((w) => w.id === wallId);
+  if (wall === undefined) throw new ToolError('Wall not found in that project. Call get_project to see its walls.');
+  const photo = view.wallPhotos[wallId];
+  if (photo === undefined) {
+    throw new ToolError(`${wall.name} has no finished photo yet. The owner adds one in the Poster Walls app or website, under the wall.`);
+  }
+  const webp = await fetchImage(photo.imageKey);
+  if (webp === null) throw new ToolError('The finished photo could not be loaded. Try again in a moment.');
+  const jpeg = await sharp(webp)
+    .resize({ width: FINISHED_PHOTO_LONGEST_SIDE_PX, height: FINISHED_PHOTO_LONGEST_SIDE_PX, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 80 })
+    .toBuffer();
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify({ wallId, wall: wall.name, uploadedAt: photo.uploadedAt }) },
+      { type: 'image', data: jpeg.toString('base64'), mimeType: 'image/jpeg' },
+    ],
+  };
+}
+
 async function printout(
   api: ApiCaller,
   fetchImage: ImageFetcher,
@@ -253,7 +279,8 @@ export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async
     {
       title: 'Get a project',
       description:
-        'Returns a project with its walls (size, color, obstructions), its poster library, and where each poster is placed, ' +
+        'Returns a project with its walls (size, color, obstructions, and whether a photo of the finished wall was added), ' +
+        'its poster library, and where each poster is placed, ' +
         'including each placed poster’s framed edges measured from the wall’s left edge and the floor.',
       inputSchema: { projectId: projectIdArg },
       annotations: { readOnlyHint: true },
@@ -273,6 +300,19 @@ export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async
       annotations: { readOnlyHint: true },
     },
     ({ projectId, wallId }) => snapshot(api, fetchImage, projectId, wallId).catch(fail),
+  );
+
+  server.registerTool(
+    'get_finished_photo',
+    {
+      title: 'See the finished wall',
+      description:
+        'Returns the photo the owner took of a wall once everything was hung, as a JPEG. get_project shows which walls have one. ' +
+        'Compare it with get_wall_snapshot to see how the real wall matches the plan. Photos can only be added in the app.',
+      inputSchema: { projectId: projectIdArg, wallId: wallIdArg },
+      annotations: { readOnlyHint: true },
+    },
+    ({ projectId, wallId }) => finishedPhoto(api, fetchImage, projectId, wallId).catch(fail),
   );
 
   server.registerTool(

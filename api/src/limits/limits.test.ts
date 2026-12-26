@@ -8,7 +8,8 @@ import { reencodeImage } from '../images/reencode.js';
 import type { PosterDb } from '../routes/posters.js';
 import type { ProjectDb } from '../routes/projects.js';
 import type { WallDb } from '../routes/walls.js';
-import { fakeAccountDb, fakeImageStore } from '../testing/fakes.js';
+import { fakeAccountDb, fakeImageStore, fakeWallPhotoDb } from '../testing/fakes.js';
+import type { WallPhotoRecord } from '../wallPhotos/WallPhotoRecord.js';
 import { resolveAccount } from './accountFor.js';
 import { PLAN_LIMITS, type Plan } from './plans.js';
 
@@ -25,6 +26,7 @@ interface Seed {
   posters?: Poster[];
   images?: ImageRecord[];
   placements?: Placement[];
+  wallPhotos?: WallPhotoRecord[];
 }
 
 const wall = (i: number): Wall => ({
@@ -106,6 +108,7 @@ function build(seed: Seed = {}) {
 
   const accounts = fakeAccountDb(seed.plan ?? 'free', seed.images ?? []);
   const images = fakeImageStore();
+  const wallPhotos = fakeWallPhotoDb(new Map((seed.wallPhotos ?? []).map((p) => [`proj-0/${p.wallId}`, p])));
   const app = createApp({
     verify: async (t) => {
       if (t !== TOKEN) throw new Error('bad token');
@@ -116,6 +119,7 @@ function build(seed: Seed = {}) {
     posterDb,
     accountDb: accounts.db,
     imageStore: images.store,
+    wallPhotoDb: wallPhotos.db,
   });
 
   const send = (method: string, path: string, body?: unknown) =>
@@ -125,7 +129,7 @@ function build(seed: Seed = {}) {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 
-  return { send, posters, accounts, images, placements: () => placements };
+  return { send, posters, accounts, images, wallPhotos: wallPhotos.photos, placements: () => placements };
 }
 
 const errorCode = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
@@ -331,6 +335,66 @@ describe('uploads', () => {
     const res = await build().send('POST', '/projects/proj-0/images', { uploadId: IMAGE_ID });
     expect(res.status).toBe(400);
     expect(await errorCode(res)).toBe('upload_missing');
+  });
+});
+
+describe('finished wall photos', () => {
+  const PHOTO_ID = '22222222-2222-4222-8222-222222222222';
+  const PHOTO_KEY = `uploads/${SUB}/wall-photos/${PHOTO_ID}.webp`;
+  const OLD_KEY = `uploads/${SUB}/wall-photos/old.webp`;
+  const oldPhoto = (wallId = 'wall-0'): WallPhotoRecord => ({ wallId, imageKey: OLD_KEY, bytes: 9, uploadedAt: '2026-12-01T00:00:00.000Z' });
+
+  it('signs an upload for an existing wall, counted against the hourly limit but not the image limit', async () => {
+    const full = Array.from({ length: 5 }, (_, i) => image({ imageId: `id-${i}`, imageKey: `uploads/${SUB}/k${i}.webp` }));
+    const { send, accounts } = build({ images: full, posters: full.map((u, i) => poster(i, u.imageKey)) });
+    const res = await send('POST', '/projects/proj-0/walls/wall-0/photo/upload-url', { contentType: 'image/jpeg' });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { uploadId: string; maxBytes: number; upload: { fields: Record<string, string> } };
+    expect(body.upload.fields.key).toBe(`incoming/${SUB}/${body.uploadId}`);
+    expect(body.maxBytes).toBe(PLAN_LIMITS.free.uploadBytes);
+    expect(accounts.uploads).toHaveLength(1);
+  });
+
+  it('refuses a wall that is not in the project, and a read-only wall', async () => {
+    const missing = await build().send('POST', '/projects/proj-0/walls/nope/photo/upload-url', { contentType: 'image/jpeg' });
+    expect(missing.status).toBe(404);
+    const readOnlyWall = await build({ walls: 2 }).send('POST', '/projects/proj-0/walls/wall-1/photo/upload-url', { contentType: 'image/jpeg' });
+    expect(readOnlyWall.status).toBe(403);
+    expect(await errorCode(readOnlyWall)).toBe('read_only');
+  });
+
+  it('stores the re-encoded photo and replaces the previous one', async () => {
+    const { send, images, wallPhotos } = build({ wallPhotos: [oldPhoto()] });
+    images.objects.set(`incoming/${SUB}/${PHOTO_ID}`, new Uint8Array([1, 2, 3, 4, 5, 6]));
+    images.objects.set(`i/${OLD_KEY}`, new Uint8Array([9]));
+    const res = await send('PUT', '/projects/proj-0/walls/wall-0/photo', { uploadId: PHOTO_ID });
+    expect(res.status).toBe(200);
+    const { photo } = (await res.json()) as { photo: { imageKey: string; uploadedAt: string } };
+    expect(photo.imageKey).toBe(PHOTO_KEY);
+    expect(images.objects.get(`i/${PHOTO_KEY}`)).toEqual(new Uint8Array([1, 2, 3, 4]));
+    expect(images.objects.has(`incoming/${SUB}/${PHOTO_ID}`)).toBe(false);
+    expect(images.objects.has(`i/${OLD_KEY}`)).toBe(false);
+    expect(wallPhotos.get('proj-0/wall-0')).toMatchObject({ imageKey: PHOTO_KEY, bytes: 4 });
+  });
+
+  it('removes the photo, even from a read-only wall', async () => {
+    const { send, images, wallPhotos } = build({ walls: 2, wallPhotos: [oldPhoto('wall-1')] });
+    const res = await send('DELETE', '/projects/proj-0/walls/wall-1/photo');
+    expect(res.status).toBe(204);
+    expect(images.removed).toEqual([`i/${OLD_KEY}`]);
+    expect(wallPhotos.size).toBe(0);
+    expect((await send('DELETE', '/projects/proj-0/walls/wall-1/photo')).status).toBe(404);
+  });
+
+  it('goes with its wall and its project', async () => {
+    const wallGone = build({ wallPhotos: [oldPhoto()] });
+    await wallGone.send('DELETE', '/projects/proj-0/walls/wall-0');
+    expect(wallGone.images.removed).toEqual([`i/${OLD_KEY}`]);
+    expect(wallGone.wallPhotos.size).toBe(0);
+
+    const projectGone = build({ wallPhotos: [oldPhoto()] });
+    await projectGone.send('DELETE', '/projects/proj-0');
+    expect(projectGone.images.removed).toEqual([`i/${OLD_KEY}`]);
   });
 });
 

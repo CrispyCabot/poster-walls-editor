@@ -8,11 +8,14 @@ import {
   type Poster,
   type ProjectPreview,
   type Wall,
+  type WallPhoto,
+  WALL_PHOTO_SK_PREFIX,
   WALL_SK_PREFIX,
   toShape,
   projectPk,
 } from '@pwe/shared';
 import { docClient, tableName } from './client.js';
+import { toWallPhoto, toWallPhotoRecord } from './wallPhotos.js';
 
 /**
  * How many public projects a browse request will ever look at.
@@ -193,6 +196,7 @@ export interface ProjectView {
   walls: Wall[];
   posters: Poster[];
   placementsByWall: Record<string, Placement[]>;
+  wallPhotos: Record<string, WallPhoto>;
   /** Drives whether the client offers any editing at all. */
   isOwner: boolean;
 }
@@ -247,6 +251,12 @@ export async function viewProject(
     }
   }
 
+  const wallPhotos: Record<string, WallPhoto> = {};
+  for (const item of items.filter((i) => String(i.SK).startsWith(WALL_PHOTO_SK_PREFIX))) {
+    const photo = toWallPhotoRecord(item);
+    wallPhotos[photo.wallId] = toWallPhoto(photo);
+  }
+
   return {
     project: {
       id: preview.id,
@@ -257,6 +267,7 @@ export async function viewProject(
     walls,
     posters: preview.posters,
     placementsByWall,
+    wallPhotos,
     isOwner,
   };
 }

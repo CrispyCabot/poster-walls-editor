@@ -47,6 +47,11 @@ export function Help() {
           to print just each wall's picture, filling the page. Measurements are in fractions of an inch, rounded to
           the nearest 1/16" unless you pick a coarser step.
         </li>
+        <li>
+          <strong>Add the finished wall</strong>: once everything is hung, open the project and press Add a photo
+          under the wall. Each wall keeps one photo of the real thing beside its plan, and it doesn't count toward
+          your uploaded images.
+        </li>
       </ol>
 
       <h2>Gallery wall guides</h2>
@@ -97,11 +102,16 @@ export function Help() {
         </li>
         <li>Only upload images you own or have permission to use. Most posters are someone else's artwork.</li>
         <li>An image is deleted when no poster uses it any more, or when its project is deleted.</li>
+        <li>
+          A finished wall photo is resized the same way. It is deleted when you remove or replace it, or when its
+          wall or project is deleted.
+        </li>
       </ul>
 
       <h2>Sharing</h2>
       <p>
-        Projects are private unless you make one public. A public project, its walls and its images can be seen
+        Projects are private unless you make one public. A public project, its walls, its images and its finished
+        wall photos can be seen
         by anyone with the link and can appear in public browsing. You can make it private again at any time. An
         image in a private project can be opened by anyone who has its exact web address, so do not upload
         anything you need to keep secret.
