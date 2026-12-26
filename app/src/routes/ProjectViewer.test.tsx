@@ -8,6 +8,14 @@ import { ProjectViewer } from './ProjectViewer.js';
 vi.mock('../components/WallCanvas.js', () => ({ WallCanvas: () => null }));
 vi.mock('../config.js', () => ({ getConfig: () => ({ imageBaseUrl: 'https://images.test' }) }));
 
+const removeMutate = vi.fn();
+vi.mock('../api/queries.js', () => ({
+  useSetWallPhoto: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null }),
+  useRemoveWallPhoto: () => ({ mutate: removeMutate, reset: vi.fn(), isPending: false, error: null }),
+}));
+
+const owner = { onEdit: () => undefined, isStartingEdit: false, onPrint: async () => ({ blob: new Blob(), filename: 'x.pdf' }) };
+
 afterEach(cleanup);
 
 const wall = { widthIn: 120, heightIn: 96, obstructions: [], backgroundColor: '#FFFFFF' };
@@ -58,6 +66,27 @@ describe('ProjectViewer', () => {
     expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Side Wall' }));
+    expect(screen.queryByRole('heading', { name: 'Finished wall' })).toBeNull();
+  });
+
+  it('lets the owner add a photo, and remove one after confirming', () => {
+    render(<ProjectViewer view={{ ...view, isOwner: true }} owner={owner} />, { wrapper: MemoryRouter });
+    expect(screen.getByText('Add a photo')).toBeInTheDocument();
+    expect(screen.getByText('Visitors to this public project see the photo too.')).toBeInTheDocument();
+
+    cleanup();
+    const wallPhotos = { w1: { imageKey: 'uploads/u1/wall-photos/w1.webp', uploadedAt: '2026-12-24T00:00:00.000Z' } };
+    render(<ProjectViewer view={{ ...view, isOwner: true, wallPhotos }} owner={owner} />, { wrapper: MemoryRouter });
+    expect(screen.getByText('Replace photo')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(removeMutate).toHaveBeenCalledWith('w1', expect.anything());
+  });
+
+  it('offers no photo changes when the project cannot be edited', () => {
+    render(<ProjectViewer view={{ ...view, isOwner: true }} owner={{ ...owner, editBlockedReason: 'Offline' }} />, {
+      wrapper: MemoryRouter,
+    });
     expect(screen.queryByRole('heading', { name: 'Finished wall' })).toBeNull();
   });
 
