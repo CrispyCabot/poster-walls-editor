@@ -10,4 +10,6 @@ export interface OwnerViewActions {
   /** Set when the project cannot be edited, saying why. */
   editBlockedReason?: ReactNode;
   onPrint: (choices: PrintChoices, lengthMode: LengthMode) => Promise<PdfFile>;
+  /** Export reads every picture, so it needs the pictures within reach. */
+  exportable: boolean;
 }

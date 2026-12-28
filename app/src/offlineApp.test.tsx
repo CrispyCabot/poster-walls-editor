@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectView } from './api/queries.js';
+import type { ProjectView } from './api/ProjectView.js';
 import { GalleryImageButton } from './components/GalleryImageButton.js';
 import { OfflineSwitch } from './offline/OfflineSwitch.js';
 import { OfflineProject } from './routes/OfflineProject.js';

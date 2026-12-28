@@ -1,4 +1,4 @@
-import type { ProjectView } from '../api/queries.js';
+import type { ProjectView } from '../api/ProjectView.js';
 
 export interface SavedProjectView {
   savedAt: string;

@@ -17,4 +17,7 @@ for (const page of renderPages()) {
   writeFileSync(file, shell.replace(titleTag, page.head).replace(emptyRoot, `<div id="root">${page.body}</div>`));
 }
 
-for (const [name, content] of Object.entries(siteFiles())) writeFileSync(join(dist, name), content);
+for (const [name, content] of Object.entries(siteFiles())) {
+  mkdirSync(dirname(join(dist, name)), { recursive: true });
+  writeFileSync(join(dist, name), content);
+}

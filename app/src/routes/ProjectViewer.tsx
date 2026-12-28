@@ -2,8 +2,11 @@ import { type LengthMode, formatLength } from '@pwe/layout-engine';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useScreenView } from '../analytics.js';
-import type { ProjectView } from '../api/queries.js';
+import type { ProjectView } from '../api/ProjectView.js';
+import { ExportProject } from '../components/ExportProject.js';
 import { FinishedWallPhoto } from '../components/FinishedWallPhoto.js';
+import { KeepYourWork } from '../components/KeepYourWork.js';
+import { isLocalProjectId } from '../local/localProjects.js';
 import { PrintDialog } from '../components/PrintDialog.js';
 import { ReportProjectLink } from '../components/ReportProjectLink.js';
 import { UnpublishProject } from '../components/UnpublishProject.js';
@@ -29,6 +32,7 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
   const placements = active === undefined ? [] : (view.placementsByWall[active.id] ?? []);
   const placedPosterIds = new Set(placements.map((p) => p.posterId));
   const placedPosters = view.posters.filter((p) => placedPosterIds.has(p.id));
+  const local = isLocalProjectId(view.project.id);
 
   return (
     <div className="page">
@@ -43,7 +47,7 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
           <span className="muted">
             {owner === undefined
               ? 'A public wall — you are viewing, not editing.'
-              : `${view.project.visibility === 'public' ? 'Public' : 'Private'} project. Press Edit to make changes.`}
+              : `${local ? 'Saved on this device' : view.project.visibility === 'public' ? 'Public project' : 'Private project'}. Press Edit to make changes.`}
           </span>
         </div>
         {owner === undefined ? (
@@ -53,6 +57,7 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
           </div>
         ) : (
           <div className="pagehead__actions">
+            {owner.exportable && <ExportProject view={view} />}
             <button
               type="button"
               className="btn--small"
@@ -79,6 +84,7 @@ export function ProjectViewer({ view, owner }: { view: ProjectView; owner?: Owne
           Unpublished. This project is private now and no longer shows in public browse.
         </p>
       )}
+      {owner !== undefined && local && <KeepYourWork scope="project" />}
       {owner?.editBlockedReason !== undefined && (
         <p className="notice" role="status">{owner.editBlockedReason}</p>
       )}

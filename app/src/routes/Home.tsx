@@ -4,6 +4,7 @@ import { useProjectPreviews } from '../api/queries.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { BrowseProjects } from '../components/BrowseProjects.js';
 import { ProjectCard } from '../components/ProjectCard.js';
+import { useLocalProjectPreviews } from '../local/localQueries.js';
 import { Welcome } from './Welcome.js';
 
 /**
@@ -64,6 +65,28 @@ function YourProjects() {
   );
 }
 
+/** Walls made without an account, so returning visitors find their work on the home page. */
+function DeviceWalls() {
+  const { data } = useLocalProjectPreviews();
+  const projects = data ?? [];
+  if (projects.length === 0) return null;
+
+  return (
+    <section>
+      <div className="pagehead">
+        <h2>Your walls on this device</h2>
+        <Link to="/projects">Open your projects →</Link>
+      </div>
+      <div className="cardgrid">
+        {projects.slice(0, HOME_LIMIT).map((p) => (
+          <ProjectCard key={p.id} preview={p} />
+        ))}
+      </div>
+      <hr className="rule" />
+    </section>
+  );
+}
+
 export function Home() {
   const { status } = useAuth();
   useScreenView('home');
@@ -74,6 +97,7 @@ export function Home() {
     return (
       <div className="page">
         <Welcome />
+        <DeviceWalls />
         {/* Browsing needs no account, so the gate does not hide it. */}
         <BrowseProjects />
       </div>

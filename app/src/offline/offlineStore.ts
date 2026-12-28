@@ -1,7 +1,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { type ProjectPreview, imagePath } from '@pwe/shared';
-import type { ProjectView } from '../api/queries.js';
+import type { ProjectView } from '../api/ProjectView.js';
 import { getConfig } from '../config.js';
 import type { OfflineIndex } from './OfflineIndex.js';
 import type { SavedProjectList } from './SavedProjectList.js';

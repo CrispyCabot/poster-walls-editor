@@ -24,11 +24,10 @@ export function OfflineProject({ id }: { id: string }) {
       owner={{
         onEdit: () => undefined,
         isStartingEdit: false,
+        exportable: false,
         editBlockedReason: <>You're offline, so this is the copy saved {savedOn(savedAt)}. Editing needs a connection.</>,
-        onPrint: async (choices, lengthMode) => {
-          if (choices.color) throw new Error('Color printing needs a connection.');
-          return printProject(view, choices, lengthMode, null);
-        },
+        onPrint: (choices, lengthMode) =>
+          printProject(view, choices, lengthMode, () => Promise.reject(new Error('Color printing needs a connection.'))),
       }}
     />
   );

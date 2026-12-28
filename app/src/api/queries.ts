@@ -13,12 +13,29 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logEvent } from '../analytics.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { getConfig } from '../config.js';
-import { megabytes } from './planLabels.js';
 import type { AccountSummary } from './AccountSummary.js';
 import { apiErrorFrom, apiFetch } from './client.js';
 import type { ProjectAccess } from './ProjectAccess.js';
+import type { ProjectView } from './ProjectView.js';
+import {
+  deleteLocalProject,
+  isLocalProjectId,
+  localProjectAccess,
+  localProjectVersion,
+  localProjectView,
+  removeLocalWallPhoto,
+  setLocalWallPhoto,
+  uploadLocalImage,
+} from '../local/localProjects.js';
 import { forgetProject } from '../offline/offlineStore.js';
+import { uploadProjectImage, uploadWallPhoto } from './uploads.js';
 import { isNativeApp } from '../platform.js';
+
+export const localQueryKeys = {
+  all: ['local'] as const,
+  previews: ['local', 'previews'] as const,
+  usage: ['local', 'usage'] as const,
+};
 
 export const queryKeys = {
   account: ['account'] as const,
@@ -66,14 +83,15 @@ export function useProjects() {
 
 export function useProject(id: string) {
   const token = useToken();
+  const local = isLocalProjectId(id);
   return useQuery({
     queryKey: queryKeys.project(id),
-    enabled: token !== null && id !== '',
-    queryFn: () =>
-      apiFetch<{ project: Project & { version: number }; walls: Wall[] }>(
-        `/projects/${id}`,
-        token!,
-      ),
+    enabled: local || (token !== null && id !== ''),
+    networkMode: local ? 'always' : 'online',
+    queryFn: async () =>
+      local
+        ? { version: await localProjectVersion(id) }
+        : (await apiFetch<{ project: Project }>(`/projects/${id}`, token!)).project,
   });
 }
 
@@ -98,12 +116,15 @@ export function useDeleteProject() {
   const token = useToken();
   const qc = useQueryClient();
   return useMutation({
+    // Projects on this device can be deleted offline.
+    networkMode: 'always',
     mutationFn: (id: string) =>
-      apiFetch<void>(`/projects/${id}`, required(token), { method: 'DELETE' }),
+      isLocalProjectId(id) ? deleteLocalProject(id) : apiFetch<void>(`/projects/${id}`, required(token), { method: 'DELETE' }),
     onSuccess: (_, id) => {
-      if (isNativeApp) void forgetProject(id);
+      if (isNativeApp && !isLocalProjectId(id)) void forgetProject(id);
       void qc.invalidateQueries({ queryKey: queryKeys.projects });
       void qc.invalidateQueries({ queryKey: queryKeys.account });
+      void qc.invalidateQueries({ queryKey: localQueryKeys.all });
     },
   });
 }
@@ -207,23 +228,6 @@ export function useDeletePoster(projectId: string) {
   });
 }
 
-interface SignedUpload {
-  uploadId: string;
-  upload: { url: string; fields: Record<string, string> };
-  maxBytes: number;
-}
-
-async function sendUpload(upload: SignedUpload['upload'], maxBytes: number, file: File): Promise<void> {
-  if (file.size > maxBytes) {
-    throw new Error(`Images can be up to ${megabytes(maxBytes)}.`);
-  }
-  const form = new FormData();
-  for (const [name, value] of Object.entries(upload.fields)) form.append(name, value);
-  form.append('file', file);
-  const res = await fetch(upload.url, { method: 'POST', body: form });
-  if (!res.ok) throw new Error(`The upload was refused (${res.status}).`);
-}
-
 /**
  * Posts the original straight to S3 under a size-capped policy, then asks the
  * API to re-encode it. Resolves to the stored image key. `keep` lists the
@@ -233,18 +237,9 @@ export function useUploadImage(projectId: string) {
   const token = useToken();
   const qc = useQueryClient();
   return async (file: File, keep: string[]): Promise<string> => {
-    const { uploadId, upload, maxBytes } = await apiFetch<SignedUpload>(`/projects/${projectId}/images/upload-url`, required(token), {
-      method: 'POST',
-      body: JSON.stringify({ contentType: file.type, keep }),
-    });
-
-    await sendUpload(upload, maxBytes, file);
-
-    const { imageKey } = await apiFetch<{ imageKey: string }>(
-      `/projects/${projectId}/images`,
-      required(token),
-      { method: 'POST', body: JSON.stringify({ uploadId }) },
-    );
+    const imageKey = isLocalProjectId(projectId)
+      ? await uploadLocalImage(file, keep)
+      : await uploadProjectImage(projectId, required(token), file, keep);
     void qc.invalidateQueries({ queryKey: queryKeys.account });
     void qc.invalidateQueries({ queryKey: queryKeys.projectAccess(projectId) });
     return imageKey;
@@ -256,18 +251,11 @@ export function useSetWallPhoto(projectId: string) {
   const token = useToken();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ wallId, file }: { wallId: string; file: File }) => {
-      const { uploadId, upload, maxBytes } = await apiFetch<SignedUpload>(
-        `/projects/${projectId}/walls/${wallId}/photo/upload-url`,
-        required(token),
-        { method: 'POST', body: JSON.stringify({ contentType: file.type }) },
-      );
-      await sendUpload(upload, maxBytes, file);
-      return apiFetch<{ photo: WallPhoto }>(`/projects/${projectId}/walls/${wallId}/photo`, required(token), {
-        method: 'PUT',
-        body: JSON.stringify({ uploadId }),
-      });
-    },
+    networkMode: isLocalProjectId(projectId) ? 'always' : 'online',
+    mutationFn: ({ wallId, file }: { wallId: string; file: File }) =>
+      isLocalProjectId(projectId)
+        ? setLocalWallPhoto(projectId, wallId, file)
+        : uploadWallPhoto(projectId, wallId, required(token), file),
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.projectView(projectId) }),
   });
 }
@@ -276,8 +264,11 @@ export function useRemoveWallPhoto(projectId: string) {
   const token = useToken();
   const qc = useQueryClient();
   return useMutation({
+    networkMode: isLocalProjectId(projectId) ? 'always' : 'online',
     mutationFn: (wallId: string) =>
-      apiFetch<void>(`/projects/${projectId}/walls/${wallId}/photo`, required(token), { method: 'DELETE' }),
+      isLocalProjectId(projectId)
+        ? removeLocalWallPhoto(projectId, wallId)
+        : apiFetch<void>(`/projects/${projectId}/walls/${wallId}/photo`, required(token), { method: 'DELETE' }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.projectView(projectId) }),
   });
 }
@@ -293,10 +284,12 @@ export function useAccount() {
 
 export function useProjectAccess(projectId: string) {
   const token = useToken();
+  const local = isLocalProjectId(projectId);
   return useQuery({
     queryKey: queryKeys.projectAccess(projectId),
-    enabled: token !== null && projectId !== '',
-    queryFn: () => apiFetch<ProjectAccess>(`/projects/${projectId}/access`, token!),
+    enabled: local || (token !== null && projectId !== ''),
+    networkMode: local ? 'always' : 'online',
+    queryFn: () => (local ? localProjectAccess(projectId) : apiFetch<ProjectAccess>(`/projects/${projectId}/access`, token!)),
   });
 }
 
@@ -430,17 +423,6 @@ export function useUpdateProject(projectId: string) {
   });
 }
 
-export interface ProjectView {
-  project: { id: string; name: string; visibility: 'private' | 'public'; updatedAt: string };
-  walls: Wall[];
-  posters: Poster[];
-  placementsByWall: Record<string, Placement[]>;
-  wallPhotos: Record<string, WallPhoto>;
-  isOwner: boolean;
-  /** True for a member of the `admin` group viewing a project they don't own. */
-  canUnpublish: boolean;
-}
-
 /**
  * Loads a project for whoever is looking.
  *
@@ -450,10 +432,13 @@ export interface ProjectView {
  */
 export function useProjectView(id: string) {
   const token = useToken();
+  const local = isLocalProjectId(id);
   return useQuery({
-    queryKey: ['projects', id, 'view', token === null ? 'anon' : 'auth'] as const,
+    queryKey: ['projects', id, 'view', local ? 'local' : token === null ? 'anon' : 'auth'] as const,
     enabled: id !== '',
+    networkMode: local ? 'always' : 'online',
     queryFn: async () => {
+      if (local) return localProjectView(id);
       const res = await fetch(`${getConfig().apiUrl}/projects/${id}/view`, {
         headers: token === null ? {} : { Authorization: `Bearer ${token}` },
       });

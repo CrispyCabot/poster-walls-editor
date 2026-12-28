@@ -10,10 +10,14 @@ export function Welcome() {
       <p>
         Poster Walls Editor is a free gallery wall planner. Enter a wall's real dimensions, mark the doors,
         windows and outlets already on it, and lay out your posters and frames to scale. Then print a sheet
-        showing where each one hangs.
+        showing where each one hangs. Start right away with no account: your projects are saved on your device,
+        and a free account keeps them safe and on every device.
       </p>
       <div className="gate__actions">
-        <button type="button" className="btn--primary" onClick={() => void navigate('/sign-in')}>
+        <button type="button" className="btn--primary" onClick={() => void navigate('/projects')}>
+          Start planning
+        </button>
+        <button type="button" onClick={() => void navigate('/sign-in')}>
           Sign in
         </button>
         <button type="button" onClick={() => void navigate('/sign-in?mode=signup')}>

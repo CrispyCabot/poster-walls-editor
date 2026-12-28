@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectView } from '../api/queries.js';
+import type { ProjectView } from '../api/ProjectView.js';
 import { ProjectViewer } from './ProjectViewer.js';
 
 vi.mock('../components/WallCanvas.js', () => ({ WallCanvas: () => null }));
@@ -14,7 +14,7 @@ vi.mock('../api/queries.js', () => ({
   useRemoveWallPhoto: () => ({ mutate: removeMutate, reset: vi.fn(), isPending: false, error: null }),
 }));
 
-const owner = { onEdit: () => undefined, isStartingEdit: false, onPrint: async () => ({ blob: new Blob(), filename: 'x.pdf' }) };
+const owner = { onEdit: () => undefined, isStartingEdit: false, exportable: false, onPrint: async () => ({ blob: new Blob(), filename: 'x.pdf' }) };
 
 afterEach(cleanup);
 

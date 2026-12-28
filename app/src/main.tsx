@@ -13,6 +13,7 @@ import { isNativeApp } from './platform.js';
 import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
+import { loadLocalImages } from './local/localImages.js';
 import { loadOfflineStore } from './offline/offlineStore.js';
 import { OfflineSwitch } from './offline/OfflineSwitch.js';
 import { RequireAuth } from './components/RequireAuth.js';
@@ -29,10 +30,9 @@ import { HangingHeight } from './routes/guides/HangingHeight.js';
 import { PlanGalleryWall } from './routes/guides/PlanGalleryWall.js';
 import { FRAME_SPACING, HANGING_HEIGHT, PLAN_A_GALLERY_WALL } from './routes/guides/guideList.js';
 import { Home } from './routes/Home.js';
-import { OfflineProjects } from './routes/OfflineProjects.js';
 import { Pricing } from './routes/Pricing.js';
 import { Project } from './routes/Project.js';
-import { Projects } from './routes/Projects.js';
+import { ProjectsRoute } from './routes/ProjectsRoute.js';
 import { SignInPage } from './routes/SignInPage.js';
 
 // Sets data-theme on <html>. Change ACTIVE_THEME in theme/config.ts to swap.
@@ -91,19 +91,7 @@ const router = createBrowserRouter([
         ),
       },
       { path: '/checkout', element: isNativeApp ? <Navigate to="/account" replace /> : <Checkout /> },
-      {
-        path: '/projects',
-        element: (
-          <OfflineSwitch
-            online={
-              <RequireAuth>
-                <Projects />
-              </RequireAuth>
-            }
-            offline={<OfflineProjects />}
-          />
-        ),
-      },
+      { path: '/projects', element: <ProjectsRoute /> },
       // Not gated: public projects open for signed-out visitors. The page reads
       // isOwner from the API and offers editing only then.
       { path: '/projects/:id', element: <Project /> },
@@ -123,7 +111,7 @@ function render() {
 if (isNativeApp) {
   // React Query assumes it starts online; the app can open with no connection.
   onlineManager.setOnline(navigator.onLine);
-  void loadOfflineStore().then(render);
+  void Promise.all([loadLocalImages(), loadOfflineStore()]).then(render);
 } else {
-  render();
+  void loadLocalImages().then(render);
 }

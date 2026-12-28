@@ -1,9 +1,1 @@
-export interface Limits {
-  projects: number;
-  wallsPerProject: number;
-  postersPerProject: number;
-  /** Uploaded images across all of an account's projects. */
-  images: number;
-  uploadBytes: number;
-  uploadsPerHour: number;
-}
+export type { PlanLimits as Limits } from '@pwe/shared';

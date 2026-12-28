@@ -3,7 +3,7 @@ import { Link, StaticRouter } from 'react-router';
 import { SiteFooter } from '../components/SiteFooter.js';
 import type { PublicPage } from '../seo/PublicPage.js';
 import { PUBLIC_PAGES } from '../seo/publicPages.js';
-import { llmsTxt, robotsTxt, sitemapXml, softwareApplicationJsonLd } from '../seo/siteFiles.js';
+import { aiCatalogJson, llmsTxt, robotsTxt, sitemapXml, softwareApplicationJsonLd } from '../seo/siteFiles.js';
 import type { PrerenderedPage } from './PrerenderedPage.js';
 
 function requiredEnv(name: string, value: string | undefined): string {
@@ -57,5 +57,6 @@ export function siteFiles(): Record<string, string> {
     'robots.txt': robotsTxt(siteUrl),
     'sitemap.xml': sitemapXml(siteUrl),
     'llms.txt': llmsTxt(siteUrl, apiUrl),
+    '.well-known/ai-catalog.json': aiCatalogJson(siteUrl, apiUrl),
   };
 }

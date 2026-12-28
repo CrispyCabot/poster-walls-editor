@@ -1,20 +1,19 @@
 import type { LengthMode } from '@pwe/layout-engine';
 import type { PrintChoices } from '@pwe/print';
 import { logEvent } from '../analytics.js';
-import { fetchWallPicture } from '../api/fetchWallPicture.js';
-import type { ProjectView } from '../api/queries.js';
+import type { ProjectView } from '../api/ProjectView.js';
 import type { PdfFile } from './PdfFile.js';
+import type { WallPictureSource } from './WallPictureSource.js';
 
 export async function printProject(
   view: ProjectView,
   { color, dimensions, rounding }: PrintChoices,
   lengthMode: LengthMode,
-  accessToken: string | null,
+  drawWall: WallPictureSource,
 ): Promise<PdfFile> {
-  if (color && accessToken === null) throw new Error('Sign in again to print in color.');
   const wallPictures: Record<string, Uint8Array> = {};
   if (color) {
-    const pictures = await Promise.all(view.walls.map((w) => fetchWallPicture(view.project.id, w.id, accessToken!)));
+    const pictures = await Promise.all(view.walls.map(drawWall));
     view.walls.forEach((w, i) => {
       wallPictures[w.id] = pictures[i]!;
     });

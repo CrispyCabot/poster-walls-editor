@@ -6,7 +6,9 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import type { ProjectView } from '../db/previews.js';
 import type { ProjectSummary } from '../db/projects.js';
-import { type ImageFetcher, layoutWall, loadArtwork, renderPng, renderWallPicture, wallSvg } from './snapshot.js';
+import { layoutWall, wallSvg } from '@pwe/print';
+import { MCP_SERVER_NAME, MCP_SERVER_VERSION } from './discovery.js';
+import { type ImageFetcher, loadArtwork, renderPng, renderWallPicture } from './snapshot.js';
 
 export type ApiCaller = (path: string, init?: { method?: string; body?: unknown }) => Promise<Response>;
 
@@ -251,12 +253,14 @@ const ROUNDING = { '1/16': 16, '1/8': 8, '1/4': 4, '1/2': 2, '1': 1 } as const;
 
 export function createMcpServer(api: ApiCaller, fetchImage: ImageFetcher = async () => null): McpServer {
   const server = new McpServer(
-    { name: 'poster-walls-editor', version: '1.0.0' },
+    { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
     {
       instructions:
         'Tools for planning gallery walls. A project holds walls and a library of posters; posters are placed on walls. ' +
         'All measurements are inches. Wall space has its origin at the bottom-left corner of the wall, x to the right and ' +
-        'y up from the floor. A placement is the center of the framed poster. Start with list_projects, then get_project.',
+        'y up from the floor. A placement is the center of the framed poster. Start with list_projects, then get_project. ' +
+        'People can also use the editor without an account; those projects stay in their browser or phone and appear here ' +
+        'only once they sign in and move them into their account from the Projects page.',
     },
   );
 

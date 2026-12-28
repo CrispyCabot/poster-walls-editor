@@ -49,6 +49,8 @@ export function llmsTxt(siteUrl: string, apiUrl: string): string {
     '- Measurements are in inches. The printable dimensions sheet gives each frame\'s height from the floor and the gap to its neighbours.',
     '- Each wall can keep a photo of the finished wall once everything is hung, beside its plan.',
     '- Projects are private unless the owner makes one public.',
+    "- Works without an account: projects are saved in the browser, or on the phone in the Android app, within the Free plan's limits. A free account keeps them safe and on every device, and the Projects page moves device projects into it.",
+    '- Any project exports to a file, pictures included, and imports again into an account or onto a device.',
     '',
     '## Pages',
     '',
@@ -56,7 +58,9 @@ export function llmsTxt(siteUrl: string, apiUrl: string): string {
     '',
     '## For AI assistants',
     '',
-    `- MCP server: ${apiUrl}/mcp (OAuth sign-in). Lists, creates and changes a signed-in user's projects, walls and posters. Setup steps for each assistant are on ${siteUrl}/help.`,
+    `- MCP server: ${apiUrl}/mcp (streamable HTTP, OAuth sign-in). Lists, creates and changes a signed-in user's projects, walls and posters. Setup steps for each assistant are on ${siteUrl}/help.`,
+    `- MCP server card: ${apiUrl}/mcp/server-card, listed in the AI catalog at ${siteUrl}/.well-known/ai-catalog.json.`,
+    "- The MCP server works with an account's projects. Projects made without an account stay on the person's device until they sign in and move them.",
     '',
   ].join('\n');
 }
@@ -90,4 +94,22 @@ export function softwareApplicationJsonLd(siteUrl: string): string {
       proOffer('Pro yearly', PRO_YEARLY_USD, 'P1Y'),
     ],
   }).replace(/</g, '\\u003c');
+}
+
+/** Points agents that look for MCP servers on the site's domain at the API's server card. */
+export function aiCatalogJson(siteUrl: string, apiUrl: string): string {
+  return JSON.stringify(
+    {
+      specVersion: '1.0',
+      entries: [
+        {
+          identifier: `urn:air:${new URL(siteUrl).host}:mcp:poster-walls-editor`,
+          type: 'application/mcp-server-card+json',
+          url: `${apiUrl}/mcp/server-card`,
+        },
+      ],
+    },
+    null,
+    2,
+  );
 }

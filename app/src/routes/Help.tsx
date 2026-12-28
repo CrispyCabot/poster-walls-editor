@@ -54,6 +54,22 @@ export function Help() {
         </li>
       </ol>
 
+      <h2>Using it without an account</h2>
+      <ul>
+        <li>
+          <strong>No sign-in needed</strong>: press Start planning on the home page and everything works, with the
+          Free plan's limits. Projects are saved in your browser, or on your phone in the Android app, and nowhere
+          else.
+        </li>
+        <li>
+          <strong>Keep them safe</strong>: clearing browsing data, or the app's data, deletes them. Make a free
+          account, sign in, and press Move to my account on the Projects page to keep them and open them anywhere.
+        </li>
+        <li>
+          <strong>AI assistants</strong> connect to an account, so they see projects once they are in one.
+        </li>
+      </ul>
+
       <h2>Gallery wall guides</h2>
       <GuideLinks />
 
@@ -122,8 +138,13 @@ export function Help() {
       <h2>Your data</h2>
       <ul>
         <li>
-          <strong>Export</strong>: print or save the dimensions sheet as a PDF. For a full copy of your account
-          and projects, use Download my data on the <Link to="/account">Account page</Link>.
+          <strong>Export a project</strong>: open it and press Export for a file with its walls, posters,
+          arrangement and pictures. Import projects on the Projects page brings it back, into your account when
+          you're signed in or onto your device when you aren't.
+        </li>
+        <li>
+          <strong>Print</strong> or save the dimensions sheet as a PDF. For a full copy of your account and
+          projects, use Download my data on the <Link to="/account">Account page</Link>.
         </li>
         <li>
           <strong>Delete your account</strong>: Account page, Delete account, or the{' '}

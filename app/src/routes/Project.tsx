@@ -9,7 +9,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { logEvent, useScreenView } from '../analytics.js';
-import { type ProjectView, queryKeys, useProject, useProjectAccess, useProjectView, useUploadImage } from '../api/queries.js';
+import type { ProjectView } from '../api/ProjectView.js';
+import { localQueryKeys, queryKeys, useProject, useProjectAccess, useProjectView, useUploadImage } from '../api/queries.js';
 import { isLimitError } from '../api/client.js';
 import { PLAN_NAMES, countOf, megabytes } from '../api/planLabels.js';
 import { useAuth } from '../auth/AuthProvider.js';
@@ -24,7 +25,9 @@ import { WallCanvas } from '../components/WallCanvas.js';
 import { UpgradeHint } from '../components/UpgradeHint.js';
 import { WallSettings } from '../components/WallSettings.js';
 import { draftImageKeys, isDirty, newDraftId, saveDraft } from '../editing/draft.js';
-import { copyProject, draftApi, releaseUnusedImages } from '../editing/serverDraftApi.js';
+import type { ProjectWriter } from '../editing/ProjectWriter.js';
+import { writerFor } from '../editing/writerFor.js';
+import { isLocalProjectId } from '../local/localProjects.js';
 import type { ProjectDraft } from '../editing/ProjectDraft.js';
 import { useDraftHistory } from '../editing/useDraftHistory.js';
 import { useUndoShortcut } from '../editing/useUndoShortcut.js';
@@ -43,7 +46,7 @@ export function Project() {
   const { id = '' } = useParams();
   const view = useProjectView(id);
   const online = useOnline();
-  if (isNativeApp && !online) return <OfflineProject id={id} />;
+  if (isNativeApp && !online && !isLocalProjectId(id)) return <OfflineProject id={id} />;
 
   // One read decides everything: owners get their project, read-only until they
   // press Edit; everyone else gets the viewer; a project that is neither theirs
@@ -69,6 +72,8 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
   const viewQuery = useProjectView(id);
   const access = useProjectAccess(id);
   const { accessToken, sub } = useAuth();
+  const local = isLocalProjectId(id);
+  const writer = writerFor(view, accessToken);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const history = useDraftHistory();
@@ -85,8 +90,8 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
   const isFree = access.data?.plan === 'free';
 
   useEffect(() => {
-    if (isNativeApp && sub !== null) void saveProjectView(view, sub);
-  }, [view, sub]);
+    if (isNativeApp && !local && sub !== null) void saveProjectView(view, sub);
+  }, [view, sub, local]);
 
   const failure = (text: string, err: unknown) => (
     <>
@@ -96,14 +101,14 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
   );
 
   /** Uploads made during an edit are stored at once; this frees the ones the saved project doesn't use. */
-  async function releaseUnsavedUploads(token: string) {
-    await releaseUnusedImages(id, token, []);
+  async function releaseUnsavedUploads(using: ProjectWriter) {
+    await using.releaseUnusedImages([]);
     void qc.invalidateQueries({ queryKey: queryKeys.account });
     void qc.invalidateQueries({ queryKey: queryKeys.projectAccess(id) });
   }
 
   async function startEditing() {
-    if (accessToken === null) return;
+    if (writer === null) return;
     setStarting(true);
     setEditError(null);
     try {
@@ -113,7 +118,7 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
       const snapshot: ProjectDraft = {
         name: fresh.data.project.name,
         visibility: fresh.data.project.visibility,
-        version: meta.data.project.version,
+        version: meta.data.version,
         walls: fresh.data.walls,
         posters: fresh.data.posters,
         placementsByWall: fresh.data.placementsByWall,
@@ -121,7 +126,7 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
       setBase(snapshot);
       history.start(snapshot);
       // Frees uploads left by an edit that was closed without saving.
-      void releaseUnsavedUploads(accessToken);
+      void releaseUnsavedUploads(writer);
       logEvent('project_edit_started', {});
     } catch (err) {
       setEditError(failure('Could not start editing.', err));
@@ -134,6 +139,7 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
     await qc.invalidateQueries({ queryKey: ['projects'] });
     void qc.invalidateQueries({ queryKey: queryKeys.account });
     void qc.invalidateQueries({ queryKey: ['public', 'projects'] });
+    void qc.invalidateQueries({ queryKey: localQueryKeys.all });
   }
 
   function stopEditing() {
@@ -143,10 +149,10 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
   }
 
   async function save() {
-    if (!editing || accessToken === null) return;
+    if (!editing || writer === null) return;
     setBusy('save');
     setEditError(null);
-    const result = await saveDraft(base, draft, draftApi(id, accessToken));
+    const result = await saveDraft(base, draft, writer.draftApi);
     if (result.error !== undefined) {
       if (result.saved !== base) {
         setBase(result.saved);
@@ -162,32 +168,32 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
     await refresh();
     stopEditing();
     setBusy(null);
-    void releaseUnsavedUploads(accessToken);
+    void releaseUnsavedUploads(writer);
   }
 
   function cancel() {
-    if (accessToken === null) return;
+    if (writer === null) return;
     logEvent('project_edit_finished', { outcome: 'cancelled' });
     stopEditing();
-    void releaseUnsavedUploads(accessToken);
+    void releaseUnsavedUploads(writer);
   }
 
   function leaveWithoutSaving(proceed: () => void) {
-    if (accessToken === null) return;
+    if (writer === null) return;
     logEvent('project_edit_finished', { outcome: 'left' });
-    void releaseUnsavedUploads(accessToken);
+    void releaseUnsavedUploads(writer);
     proceed();
   }
 
   async function saveAsNew(name: string) {
-    if (!editing || accessToken === null) return;
+    if (!editing || writer === null) return;
     setBusy('copy');
     setEditError(null);
     try {
-      const created = await copyProject(id, accessToken, draft, name);
+      const created = await writer.copy(draft, name);
       logEvent('project_edit_finished', { outcome: 'new_project' });
       stopEditing();
-      void releaseUnsavedUploads(accessToken);
+      void releaseUnsavedUploads(writer);
       await refresh();
       void navigate(`/projects/${created.id}`);
     } catch (err) {
@@ -209,7 +215,9 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
           owner={{
             onEdit: () => void startEditing(),
             isStartingEdit: starting,
-            onPrint: (choices, lengthMode) => printProject(view, choices, lengthMode, accessToken),
+            onPrint: (choices, lengthMode) =>
+              printProject(view, choices, lengthMode, writer?.drawWall ?? (() => Promise.reject(new Error('Sign in again to print in color.')))),
+            exportable: true,
             ...(plan?.readOnly === true
               ? {
                   editBlockedReason: (
@@ -237,6 +245,7 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
       )}
       <ProjectEditor
         id={id}
+        local={local}
         draft={draft}
         change={history.change}
         editBar={
@@ -259,11 +268,13 @@ function OwnedProject({ id, view }: { id: string; view: ProjectView }) {
 
 function ProjectEditor({
   id,
+  local,
   draft,
   change,
   editBar,
 }: {
   id: string;
+  local: boolean;
   draft: ProjectDraft;
   change: (edit: (draft: ProjectDraft) => ProjectDraft, mergeKey?: string) => void;
   editBar: ReactNode;
@@ -594,18 +605,20 @@ function ProjectEditor({
 
               <span className="stagebar__spacer" />
 
-              <button
-                type="button"
-                className="btn--small btn--tab"
-                aria-pressed={draft.visibility === 'public'}
-                title="Public projects appear in Browse walls for everyone"
-                onClick={() => {
-                  const visibility = draft.visibility === 'public' ? 'private' : 'public';
-                  change((d) => ({ ...d, visibility }));
-                }}
-              >
-                {draft.visibility === 'public' ? 'Public' : 'Private'}
-              </button>
+              {!local && (
+                <button
+                  type="button"
+                  className="btn--small btn--tab"
+                  aria-pressed={draft.visibility === 'public'}
+                  title="Public projects appear in Browse walls for everyone"
+                  onClick={() => {
+                    const visibility = draft.visibility === 'public' ? 'private' : 'public';
+                    change((d) => ({ ...d, visibility }));
+                  }}
+                >
+                  {draft.visibility === 'public' ? 'Public' : 'Private'}
+                </button>
+              )}
 
               <button
                 type="button"

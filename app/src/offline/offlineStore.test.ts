@@ -1,6 +1,6 @@
 import type { ProjectPreview } from '@pwe/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectView } from '../api/queries.js';
+import type { ProjectView } from '../api/ProjectView.js';
 
 const files = new Map<string, string>();
 const children = (dir: string) => {

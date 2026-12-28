@@ -158,6 +158,11 @@ Tools: `list_projects`, `get_project`, `create_project`, `update_project`,
 user, so ownership checks and validation match the app. Images and finished
 wall photos can only be uploaded in the app.
 
+Agents can find it without setup: the API serves an MCP Server Card at
+`/mcp/server-card`, listed in an AI Catalog at `/.well-known/ai-catalog.json`
+on both the API and the site. The connector works with an account's projects;
+projects made without an account stay on the device until they are moved in.
+
 Sign-in is OAuth through the shared Cognito pool, via a thin facade in
 `api/src/mcp/oauth.ts` (Cognito has no dynamic client registration). The
 connector has its own public, PKCE-only client, `ClaudeConnectorClient` in
@@ -165,9 +170,18 @@ connector has its own public, PKCE-only client, `ClaudeConnectorClient` in
 `/oauth/callback`. That route forwards the result to the assistant's redirect
 URI, which must be on the package's allow-list. Nothing about it is secret.
 
+## Without an account
+
+Everything works signed out: projects are saved in the browser (IndexedDB), or
+on the phone in the Android app, held to the Free plan's limits. Signing in
+offers to move them into the account. Any project exports to a JSON file with
+its pictures, and Import projects brings files back, onto the device or into an
+account. See CLAUDE.md, "Working without an account" and "Project export and
+import".
+
 ## Plans and limits
 
-Every limit lives in `api/src/limits/plans.ts`: Free allows 5 projects, 1 wall
+Every limit lives in `packages/shared/src/plans.ts` (re-exported by `api/src/limits/plans.ts`, and used on the device for signed-out projects): Free allows 5 projects, 1 wall
 per project, 50 posters per project and 5 uploaded images; Pro allows 100, 25,
 500 and 1,000. The API enforces them, so the connector gets the same limits.
 

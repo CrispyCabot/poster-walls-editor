@@ -159,6 +159,92 @@ Console links and which account owns each console are in the README's "Consoles 
   Snap button on touch screens (`@media (hover: none)`), which covers the
   Android app.
 
+## Working without an account
+
+Everything works signed out. Projects made without an account live only on
+the device, held to the Free plan's limits, until the person signs in and moves
+them into an account.
+
+- **Storage** (`app/src/local/`): IndexedDB database `poster-walls-local`,
+  stores `projects` (`LocalProject`, keyed by id) and `images` (`{ key, blob }`),
+  in the browser and in the Android app's WebView alike. `main.tsx` awaits
+  `loadLocalImages()` before the first render, which makes an object URL for
+  every stored picture so `posterImageUrl` can return one synchronously.
+- **Ids**: local project ids start `local-` (`isLocalProjectId`); picture keys
+  start `local/`, and wall photos `local/wall-photos/` (`isLocalImageKey`). The
+  hooks in `api/queries.ts` (`useProjectView`, `useProject`, `useProjectAccess`,
+  `useDeleteProject`, `useUploadImage`, `useSetWallPhoto`,
+  `useRemoveWallPhoto`) branch on the id, so `/projects/:id`, the viewer and the
+  editor are the same components for both. `editing/writerFor.ts` gives the
+  editor its `ProjectWriter`: `localDraftApi` and friends for a local project,
+  the REST routes otherwise. Local queries and mutations use
+  `networkMode: 'always'`, so they run while the app is offline.
+- **Limits**: `LOCAL_LIMITS` is `PLAN_LIMITS.free` from `@pwe/shared` (the API's
+  `plans.ts` re-exports the same object, so the two can't drift). Projects,
+  walls per project, posters per project, uploaded images (counted across all
+  local projects, wall photos excluded) and upload size are enforced in
+  `local/localProjects.ts` with the API's `limit_reached` code and wording.
+  `uploadsPerHour` is not applied on the device; it guards server cost.
+- **Pictures**: `encodeLocalImage` re-encodes in the browser the way the API
+  does (WebP, at most `IMAGE_MAX_EDGE_PX` on the long edge, quality 0.82,
+  EXIF rotation via `createImageBitmap`). `releaseLocalImages(keep)` deletes
+  pictures no local project uses and `keep` doesn't list; it runs where the API
+  runs `releaseUnused`, plus after deletes and wall photo changes. Local
+  pictures are shared across local projects, so Move to new project copies none.
+- **Color print**: `layoutWall` and `wallSvg` live in `@pwe/print`
+  (`wallPicture.ts`), shared with the API's snapshot renderer.
+  `print/localWallPicture.ts` draws that SVG, with the pictures inlined as data
+  URLs, onto a canvas and crops it to the wall as a JPEG. `printProject` takes a
+  `WallPictureSource`, so account projects keep using
+  `GET /projects/:id/walls/:wallId/picture`.
+- **Not offered locally**: public visibility (the editor hides the toggle) and
+  the assistant connector.
+- **Pages**: `/projects` is `ProjectsRoute`: offline in the app it shows
+  `OfflineProjects` (saved account copies plus local projects), signed out
+  `LocalProjects`, signed in `Projects`. The home page's Start planning goes to
+  `/projects`, and signed-out visitors see their local walls there too.
+  `KeepYourWork` asks for an account on the local projects page and in a local
+  project's viewer; its buttons go to `/sign-in?mode=signup&next=/projects`.
+  Creating or importing a local project calls `navigator.storage.persist()`.
+- **Moving to an account**: signed in, `Projects` shows `DeviceProjects` while
+  any local project exists. Move to my account (`useMoveDeviceProjects`) moves
+  them oldest first with `importBundleToAccount` and deletes each local copy
+  once it is in the account. It stops at the first failure (usually a plan
+  limit), which stays on the device with the reason shown. Nothing moves
+  without the press, because the account may already be near its limits.
+  Sign-out and account deletion leave local projects alone; they belong to the
+  device, not an account.
+
+## Project export and import
+
+- **File**: `ProjectFileSchema` (`packages/shared/src/projectFile.ts`), format
+  `poster-walls-project` version 1: `exportedAt`, `project` (name, walls,
+  posters, `placementsByWall`, `wallPhotos`) and `images`, a map from each
+  image key the posters and wall photos use to a base64 data URL. A refine
+  checks unique ids, placements and wall photos that name real walls and
+  posters, and that every picture is present. Bump the version when the shape
+  changes. Files are named `<slug>.poster-walls.json`.
+- **Code** (`app/src/transfer/`): `ProjectBundle` (a project with its pictures
+  as blobs) is what moves around. `localProjectBundle` and
+  `accountProjectBundle` (pictures read from the image host; in the app through
+  `CapacitorHttp`, because the WebView's origin differs) build one;
+  `writeProjectFile` and `readProjectFile` convert to and from the file.
+- **Import**: `ImportProjects` on both projects pages takes several files.
+  Signed out, `importLocalBundle` checks the Free limits first and stores the
+  pictures under new keys. Signed in, `importBundleToAccount` creates the
+  project, uploads each picture through the normal upload routes (passing the
+  ones already uploaded as `keep`), saves walls, posters and placements with
+  `saveDraft` from an empty draft, then uploads wall photos (saving keeps the
+  walls in order, so their new ids match by index). Any failure deletes the
+  project it made. Imported projects are always private.
+- **Export**: `ExportProject` in the owner's viewer (not offline). The website
+  downloads the file; the app saves it to Downloads with the `Downloads`
+  plugin and shows the saved name.
+- **Limit**: `PROJECT_FILE_MAX_BYTES` (250 MB, `transfer/projectFile.ts`) on
+  import, for phone memory. A large Pro project with many pictures makes a big
+  file, and importing one into an account also counts against
+  `uploadsPerHour`.
+
 ## Viewing and edit mode
 
 - An owner's project opens read-only (`ProjectViewer` with `owner` actions:
@@ -308,7 +394,7 @@ notice", as the shared copyright policy (`COPYRIGHT_URL`) says.
 - `/pricing` and `/help` are public pages. Their first drafts are in
   CrispyCabot/chrisbridewell-app-monetization `docs/site-pages/`; the published
   pages are now the source of truth. Both state the plan limits as text, so a
-  change to `api/src/limits/plans.ts` must update them too, and `llms.txt`
+  change to `packages/shared/src/plans.ts` must update them too, and `llms.txt`
   (`app/src/seo/siteFiles.ts`).
 - Every note that says a Free plan limit was reached (walls, posters, uploaded
   images, projects, read-only projects, and API `limit_reached` errors) ends
@@ -370,6 +456,13 @@ The footer's Feedback link opens `/feedback` (`app/src/routes/Feedback.tsx`), wh
   PerplexityBot, Google-Extended), keeps them out of `/account`, `/checkout`,
   `/delete-account` and `/sign-in`, and points at the sitemap. Dev serves the
   same files but its `X-Robots-Tag: noindex` header keeps it out of indexes.
+- MCP discovery: the API serves an MCP Server Card (SEP-2127) at
+  `GET /mcp/server-card` (`application/mcp-server-card+json`, CORS `*`) and an
+  AI Catalog listing it at `/.well-known/ai-catalog.json`
+  (`api/src/mcp/discovery.ts`); the prerender writes the same catalog to the
+  site's `/.well-known/ai-catalog.json`, which S3 serves as is. `llms.txt`
+  names both. The MCP server's instructions say that signed-out projects stay
+  on the device until they are moved into an account.
 - The sitemap is `https://poster-editor.chrisbridewell.dev/sitemap.xml`,
   submitted by hand in Google Search Console and Bing Webmaster Tools.
 

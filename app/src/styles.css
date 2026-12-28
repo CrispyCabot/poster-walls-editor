@@ -1324,3 +1324,23 @@ button:disabled {
     align-items: start;
   }
 }
+
+/* --- working without an account -------------------------------------------- */
+
+.keepwork p {
+  margin: 0;
+}
+
+.keepwork .keepwork__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.transfer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

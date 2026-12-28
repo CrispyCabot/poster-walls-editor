@@ -14,4 +14,7 @@ export interface AnalyticsEvents {
   project_edit_finished: { outcome: 'saved' | 'cancelled' | 'left' | 'new_project' };
   wall_photo_added: { replaced: YesNo };
   wall_photo_removed: Record<string, never>;
+  project_exported: { storage: 'device' | 'account' };
+  project_imported: { storage: 'device' | 'account' };
+  device_projects_moved: { outcome: 'all' | 'some' | 'none' };
 }

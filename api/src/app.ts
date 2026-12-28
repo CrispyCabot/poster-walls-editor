@@ -27,6 +27,7 @@ import { s3ImageStore } from './images/s3Store.js';
 import type { AccountDb } from './limits/AccountDb.js';
 import { defaultAccountDb } from './limits/defaultAccountDb.js';
 import { createGuard } from './limits/guard.js';
+import { registerDiscoveryRoutes } from './mcp/discovery.js';
 import { type FetchLike, registerOAuthRoutes } from './mcp/oauth.js';
 import { registerMcpRoutes } from './mcp/routes.js';
 import { type ImageFetcher, cloudFrontImageFetcher } from './mcp/snapshot.js';
@@ -150,6 +151,7 @@ export function createApp(deps: AppDeps = {}): Hono<AuthedEnv> {
   registerAdminRoutes(app, requireAuth, deps.adminDb ?? defaultAdminDb);
 
   registerOAuthRoutes(app, deps.oauthFetch);
+  registerDiscoveryRoutes(app);
   registerMcpRoutes(app, verify, (request) => app.fetch(request));
 
   app.notFound(notFound);
