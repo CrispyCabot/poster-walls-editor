@@ -2,7 +2,7 @@ import { ConsentBanner } from '@chrisbridewell/analytics';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Navigate, Outlet, RouterProvider, createBrowserRouter } from 'react-router';
+import { Navigate, Outlet, RouterProvider, ScrollRestoration, createBrowserRouter } from 'react-router';
 import '@chrisbridewell/agent-connect/styles.css';
 import '@chrisbridewell/analytics/styles.css';
 import '@chrisbridewell/auth/styles.css';
@@ -14,6 +14,7 @@ import { applyTheme } from './theme/config.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
 import { loadLocalImages } from './local/localImages.js';
+import { handleBackButton } from './native/handleBackButton.js';
 import { loadOfflineStore } from './offline/offlineStore.js';
 import { OfflineSwitch } from './offline/OfflineSwitch.js';
 import { RequireAuth } from './components/RequireAuth.js';
@@ -57,6 +58,7 @@ function AppShell() {
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClient}>
+        <ScrollRestoration />
         <Masthead />
         <Outlet />
         <SiteFooter />
@@ -111,6 +113,7 @@ function render() {
 if (isNativeApp) {
   // React Query assumes it starts online; the app can open with no connection.
   onlineManager.setOnline(navigator.onLine);
+  handleBackButton();
   void Promise.all([loadLocalImages(), loadOfflineStore()]).then(render);
 } else {
   void loadLocalImages().then(render);

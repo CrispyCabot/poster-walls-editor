@@ -43,7 +43,18 @@ Console links and which account owns each console are in the README's "Consoles 
 - `app/android` is a Capacitor 8 project serving the built SPA from
   `https://localhost`. `app/capacitor.config.ts` holds the app ID and name.
   Plugins: `@capacitor/filesystem` (printing and offline copies),
-  `@capacitor/share` (printing) and `@capacitor/camera` (gallery picker).
+  `@capacitor/share` (printing), `@capacitor/camera` (gallery picker) and
+  `@capacitor/app` (back gesture).
+- Back gesture: `handleBackButton` (`app/src/native/handleBackButton.ts`,
+  called from `main.tsx`) listens for `backButton`. While the WebView has
+  history it calls `window.history.back()`, so the router goes back a page
+  (and the unsaved-changes guard still asks); on the first page it calls
+  `App.minimizeApp()`, as Android does for a root screen. `ScrollRestoration`
+  in `main.tsx` puts each page back where it was scrolled on back and forward,
+  and scrolls new pages to the top. `BrowseProjects` keeps its search and page
+  in the address (`?q=&width=&height=&page=`, replaced rather than pushed), so
+  going back from a public wall reopens the same page of walls at the same
+  spot.
 - Picture picker: in the app, `PosterFields` shows `GalleryImageButton` in place
   of the file input. It opens the Android photo picker through
   `Camera.chooseFromGallery` (`app/src/gallery/chooseGalleryImage.ts`) and turns

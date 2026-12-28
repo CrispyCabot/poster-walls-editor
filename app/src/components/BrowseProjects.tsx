@@ -1,15 +1,36 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useBrowsePublic } from '../api/queries.js';
 import { ProjectCard } from './ProjectCard.js';
 
 const PAGE = 12;
 
+const EMPTY = { q: '', widthIn: '', heightIn: '' };
+
+/** The search and page live in the address, so going back to the list returns to the same page of walls. */
+function useBrowseParams() {
+  const [params, setParams] = useSearchParams();
+  const query = { q: params.get('q') ?? '', widthIn: params.get('width') ?? '', heightIn: params.get('height') ?? '' };
+  const offset = (Math.max(1, Number(params.get('page') ?? '1')) - 1) * PAGE;
+
+  function show(next: typeof EMPTY, nextOffset: number) {
+    const entries: [string, string][] = [
+      ['q', next.q],
+      ['width', next.widthIn],
+      ['height', next.heightIn],
+      ['page', nextOffset === 0 ? '' : String(nextOffset / PAGE + 1)],
+    ];
+    setParams(entries.filter(([, value]) => value !== ''), { replace: true, preventScrollReset: true });
+  }
+
+  return { query, offset, show };
+}
+
 export function BrowseProjects() {
+  const { query, offset, show } = useBrowseParams();
   // Draft state is what the inputs bind to; `query` is what actually fetches.
   // Separating them keeps every keystroke from firing a request.
-  const [draft, setDraft] = useState({ q: '', widthIn: '', heightIn: '' });
-  const [query, setQuery] = useState({ q: '', widthIn: '', heightIn: '' });
-  const [offset, setOffset] = useState(0);
+  const [draft, setDraft] = useState(query);
 
   const { data, isLoading, error } = useBrowsePublic({
     ...query,
@@ -24,8 +45,7 @@ export function BrowseProjects() {
 
   function search(e: React.FormEvent) {
     e.preventDefault();
-    setOffset(0);
-    setQuery(draft);
+    show(draft, 0);
   }
 
   return (
@@ -75,9 +95,8 @@ export function BrowseProjects() {
             <button
               type="button"
               onClick={() => {
-                setDraft({ q: '', widthIn: '', heightIn: '' });
-                setQuery({ q: '', widthIn: '', heightIn: '' });
-                setOffset(0);
+                setDraft(EMPTY);
+                show(EMPTY, 0);
               }}
             >
               Clear
@@ -115,7 +134,7 @@ export function BrowseProjects() {
           <button
             type="button"
             disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE))}
+            onClick={() => show(query, Math.max(0, offset - PAGE))}
           >
             Previous
           </button>
@@ -125,7 +144,7 @@ export function BrowseProjects() {
           <button
             type="button"
             disabled={offset + PAGE >= total}
-            onClick={() => setOffset(offset + PAGE)}
+            onClick={() => show(query, offset + PAGE)}
           >
             Next
           </button>
